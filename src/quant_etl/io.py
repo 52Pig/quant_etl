@@ -62,12 +62,28 @@ def validate_row(
     return FactorRow(code, date, normalize_factor(row.get("adj_factor", "")))
 
 
-def read_baseline(path: Path) -> Iterator[FactorRow]:
+def read_baseline(path: Path, corrections: List[dict] = None) -> Iterator[FactorRow]:
     with path.open("r", encoding="utf-8-sig", newline="") as source:
         reader = csv.DictReader(source)
         if not reader.fieldnames or not {"code", "date", "adj_factor"}.issubset(reader.fieldnames):
             raise ValueError("{}: invalid columns".format(path))
         for line, row in enumerate(reader, 2):
+            source_code = str(row.get("code") or "").strip().upper()
+            short = SHORT_CODE_RE.fullmatch(source_code)
+            if short:
+                if corrections is not None:
+                    corrections.append(
+                        {
+                            "context": "{}:{}".format(path, line),
+                            "source_code": source_code,
+                            "candidate_left_padded_code": "{}.{}".format(
+                                short.group(1).zfill(6), short.group(2)
+                            ),
+                            "resolution": "discarded_malformed_short_code",
+                            "discarded_factor": str(row.get("adj_factor") or "").strip(),
+                        }
+                    )
+                continue
             yield validate_row(row, "{}:{}".format(path, line))
 
 

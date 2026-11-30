@@ -99,7 +99,7 @@ def build(config: AdjustmentFactorConfig) -> dict:
         for index, code in enumerate(codes, 1):
             values: Dict[str, str] = {}
             for source in baseline_sources.get(code, []):
-                for row in read_baseline(source):
+                for row in read_baseline(source, code_corrections):
                     if row.code != code:
                         continue
                     if row.date in values:

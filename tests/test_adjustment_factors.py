@@ -47,6 +47,31 @@ class BuildTest(unittest.TestCase):
                 ))
             self.assertFalse(output.exists())
 
+    def test_short_code_in_baseline_is_quarantined(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            baseline = root / "baseline"
+            snapshots = root / "snapshots"
+            output = root / "output"
+            baseline.mkdir()
+            write_csv(baseline / "mixed.csv", [
+                {"code": "12345.SZ", "date": "20250822", "adj_factor": "9.9"},
+                {"code": "000001.SZ", "date": "20250822", "adj_factor": "1.0"},
+            ])
+            write_snapshot(snapshots, "2025-08-25", [
+                {"code": "000001.SZ", "date": "20250825", "adj_factor": "1.1"},
+            ])
+            report = build(AdjustmentFactorConfig(
+                baseline, snapshots, output, "20250822", "20250825"
+            ))
+            self.assertEqual(report["statistics"]["symbols"], 1)
+            self.assertFalse((output / "012345.SZ.csv").exists())
+            self.assertTrue(any(
+                item["resolution"] == "discarded_malformed_short_code"
+                and item["source_code"] == "12345.SZ"
+                for item in report["code_corrections"]
+            ))
+
     def test_build_splits_misnamed_rows_and_selects_correct_month(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
