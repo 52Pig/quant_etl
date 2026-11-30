@@ -6,8 +6,13 @@ From the repository root:
 
 ```powershell
 $env:PYTHONPATH = "$PWD\src"
-python -m quant_etl build-adjustment-factors --config config\adjustment_factors.json
+python -m quant_etl build-adjustment-factors
 ```
+
+The command reads `config/quant_etl.json` by default. For a separate config,
+pass `--config path\to\file.json`. To initialize a workstation, copy
+`config/quant_etl.example.json` to `config/quant_etl.json` and edit the local
+paths/credentials. The local file is ignored by Git.
 
 The command refuses to overwrite an existing output directory. Rename or
 archive an old published output before intentionally rebuilding it.

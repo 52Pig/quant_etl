@@ -1,0 +1,15 @@
+{
+  "paths": {
+    "baseline_dir": "D:\\BaiduNetdiskDownload\\复权\\复权因子-8月24\\复权因子",
+    "snapshot_root": "D:\\BaiduNetdiskDownload\\复权\\复权因子",
+    "output_dir": "D:\\BaiduNetdiskDownload\\复权\\历史全量复权因子"
+  },
+  "adjustment_factors": {
+    "baseline_cutoff": "20250822",
+    "snapshot_end": "20261130",
+    "encoding": "utf-8"
+  },
+  "credentials": {
+    "tushare_token": ""
+  }
+}

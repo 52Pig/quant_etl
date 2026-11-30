@@ -12,7 +12,8 @@ files beginning on their first snapshot date.
 
 - Baseline: `复权因子-8月24\复权因子\*.csv`
 - Daily snapshots: dated ZIP archives below `复权因子`
-- Configuration: `config/adjustment_factors.json`
+- Local configuration: `config/quant_etl.json` (Git-ignored)
+- Sanitized template: `config/quant_etl.example.json` (committed)
 
 ## Controls
 

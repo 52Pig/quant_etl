@@ -10,6 +10,7 @@ class AdjustmentFactorConfig:
     baseline_cutoff: str
     snapshot_end: str
     encoding: str = "utf-8"
+    tushare_token: str = ""
 
 
 @dataclass(frozen=True)

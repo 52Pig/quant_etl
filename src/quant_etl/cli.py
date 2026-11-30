@@ -10,7 +10,8 @@ def parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser(prog="quant-etl")
     commands = root.add_subparsers(dest="command", required=True)
     build_command = commands.add_parser("build-adjustment-factors")
-    build_command.add_argument("--config", type=Path, required=True)
+    default_config = Path(__file__).resolve().parents[2] / "config" / "quant_etl.json"
+    build_command.add_argument("--config", type=Path, default=default_config)
     validate_command = commands.add_parser("validate-adjustment-factors")
     validate_command.add_argument("--output", type=Path, required=True)
     validate_command.add_argument("--expected-end", default="")

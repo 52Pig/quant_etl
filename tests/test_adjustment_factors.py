@@ -69,7 +69,8 @@ class BuildTest(unittest.TestCase):
                 {"code": "000001.SZ", "date": "20250825", "adj_factor": "9.9"},
             ], month="2025-07")
             report = build(AdjustmentFactorConfig(
-                baseline, snapshots, output, "20250822", "20250825"
+                baseline, snapshots, output, "20250822", "20250825",
+                tushare_token="test-secret-not-for-manifest",
             ))
             self.assertEqual(report["statistics"]["symbols"], 4)
             self.assertEqual(len(report["rejected_snapshot_archives"]), 1)
@@ -93,6 +94,8 @@ class BuildTest(unittest.TestCase):
                 "adj_factor": "1.0",
             }])
             self.assertEqual(validate(output, "20250825")["files"], 4)
+            manifest_text = (output / "manifest.json").read_text(encoding="utf-8")
+            self.assertNotIn("test-secret-not-for-manifest", manifest_text)
 
     def test_conflicting_duplicate_fails_without_publishing(self):
         with tempfile.TemporaryDirectory() as directory:

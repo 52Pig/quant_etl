@@ -20,13 +20,17 @@ from .models import AdjustmentFactorConfig, FactorRow
 
 def load_config(path: Path) -> AdjustmentFactorConfig:
     raw = json.loads(path.read_text(encoding="utf-8"))
+    paths = raw["paths"]
+    factor_settings = raw["adjustment_factors"]
+    credentials = raw.get("credentials", {})
     return AdjustmentFactorConfig(
-        baseline_dir=Path(raw["baseline_dir"]),
-        snapshot_root=Path(raw["snapshot_root"]),
-        output_dir=Path(raw["output_dir"]),
-        baseline_cutoff=str(raw["baseline_cutoff"]),
-        snapshot_end=str(raw["snapshot_end"]),
-        encoding=str(raw.get("encoding", "utf-8")),
+        baseline_dir=Path(paths["baseline_dir"]),
+        snapshot_root=Path(paths["snapshot_root"]),
+        output_dir=Path(paths["output_dir"]),
+        baseline_cutoff=str(factor_settings["baseline_cutoff"]),
+        snapshot_end=str(factor_settings["snapshot_end"]),
+        encoding=str(factor_settings.get("encoding", "utf-8")),
+        tushare_token=str(credentials.get("tushare_token", "")),
     )
 
 

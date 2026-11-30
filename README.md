@@ -9,8 +9,12 @@ the complete result, records source hashes and statistics, and atomically
 publishes only after all checks pass.
 
 ```powershell
-python -m quant_etl build-adjustment-factors --config config/adjustment_factors.json
+python -m quant_etl build-adjustment-factors
 python -m quant_etl validate-adjustment-factors --output "D:\BaiduNetdiskDownload\复权\历史全量复权因子"
 ```
 
 See `docs/RUNBOOK.md` for operational details.
+
+`config/quant_etl.json` is the local-only configuration and is ignored by Git.
+`config/quant_etl.example.json` is the sanitized template committed to the
+repository. Copy the example locally and fill in credentials only when needed.

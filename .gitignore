@@ -12,3 +12,4 @@ artifacts/
 *.log
 *.tmp
 *.staging-*
+config/quant_etl.json
