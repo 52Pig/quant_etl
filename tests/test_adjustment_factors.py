@@ -73,9 +73,12 @@ class BuildTest(unittest.TestCase):
             ))
             self.assertEqual(report["statistics"]["symbols"], 4)
             self.assertEqual(len(report["rejected_snapshot_archives"]), 1)
-            self.assertEqual(report["code_corrections"][0]["output_code"], "099999.SZ")
+            self.assertEqual(
+                report["code_corrections"][0]["candidate_left_padded_code"],
+                "099999.SZ",
+            )
             self.assertTrue(any(
-                row.get("resolution") == "discarded_short_code_collision"
+                row.get("resolution") == "discarded_malformed_short_code"
                 for row in report["code_corrections"]
             ))
             with (output / "000001.SZ.csv").open(encoding="utf-8", newline="") as source:

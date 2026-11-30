@@ -94,38 +94,23 @@ def read_snapshot(
         source_is_canonical = bool(
             CODE_RE.fullmatch(source_code) or LEGACY_CODE_RE.fullmatch(source_code)
         )
+        if SHORT_CODE_RE.fullmatch(source_code):
+            corrected = validate_row(row, context).code
+            if corrections is not None:
+                corrections.append({
+                    "context": context,
+                    "source_code": source_code,
+                    "candidate_left_padded_code": corrected,
+                    "resolution": "discarded_malformed_short_code",
+                    "discarded_factor": str(row.get("adj_factor") or "").strip(),
+                })
+            continue
         item = validate_row(row, context, corrections)
         if item.date != date:
             raise ValueError("{}: row date {} differs from archive date {}".format(path, item.date, date))
         existing = rows_by_code.get(item.code)
         if existing is not None:
             existing_canonical = origins[item.code]["canonical"]
-            if existing_canonical and not source_is_canonical:
-                if corrections is not None:
-                    corrections.append({
-                        "context": context,
-                        "source_code": source_code,
-                        "output_code": item.code,
-                        "resolution": "discarded_short_code_collision",
-                        "discarded_factor": item.adj_factor,
-                        "retained_factor": existing.adj_factor,
-                    })
-                continue
-            if source_is_canonical and not existing_canonical:
-                if corrections is not None:
-                    corrections.append({
-                        "context": origins[item.code]["context"],
-                        "source_code": origins[item.code]["source_code"],
-                        "output_code": item.code,
-                        "resolution": "replaced_by_canonical_code",
-                        "discarded_factor": existing.adj_factor,
-                        "retained_factor": item.adj_factor,
-                    })
-                rows_by_code[item.code] = item
-                origins[item.code] = {
-                    "canonical": True, "context": context, "source_code": source_code
-                }
-                continue
             if float(existing.adj_factor) == float(item.adj_factor):
                 continue
             raise ValueError("{}: conflicting duplicate code {}".format(path, item.code))

@@ -5,11 +5,10 @@
 Required columns: `code`, `date`, `adj_factor`. Extra columns are ignored.
 Dates must be `YYYYMMDD` and no later than the configured cutoff. Codes are six
 digits plus `.SZ`, `.SH` or `.BJ`. Factors must be positive finite numbers.
-Short numeric portions with a valid exchange suffix are left-padded to six
-digits and recorded in the run manifest; no other code repair is permitted.
-If such a repaired short code collides with a canonical six-digit code in the
-same snapshot, the canonical row wins and both values are recorded in the
-manifest. Two conflicting canonical rows fail the run.
+Short numeric portions are malformed and are quarantined from output. Their
+source value and hypothetical left-padded candidate are recorded in the run
+manifest for investigation; no guessed symbol is created. Two conflicting
+canonical rows fail the run.
 
 The row `code` is authoritative. A misleading filename does not reassign rows.
 Legacy `T` plus five-digit exchange codes are retained as separate historical
