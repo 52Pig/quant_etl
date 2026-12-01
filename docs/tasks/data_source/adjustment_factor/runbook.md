@@ -4,6 +4,9 @@
 
 ## 1. 执行前检查
 
+仅使用 config/quant_etl.toml；旧 JSON 配置不能用于 --config。
+不需要维护两种配置。manifest.json 是输出审计数据，仍然保留。
+
 1. 确认已安装当前分支代码；`.venv/Scripts/python.exe -m pip check` 无冲突。
 2. 确认 `config/quant_etl.toml` 存在，输入路径可读，编码和日期范围正确。
 3. 构建时输出目录必须不存在；单纯校验已有数据则不要执行 build。

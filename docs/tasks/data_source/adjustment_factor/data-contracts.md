@@ -2,6 +2,8 @@
 
 本契约对应 `src/modules/data_source/adjustment_factor/pipeline.py`。输入输出位置和编码来自唯一配置文件，规则不能靠修改文件名或猜测代码绕过。
 
+运行配置仅接受 TOML；JSON 仅用于本契约的 manifest 和命令汇总，不作为配置兼容格式。
+
 ## 1. 基准 CSV
 
 - 在 `baseline_dir` 直接按 `baseline_pattern` 匹配，不递归搜索子目录。

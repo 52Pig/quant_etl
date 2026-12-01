@@ -12,6 +12,8 @@
 
 输入、输出、截止日全部来自 `config/quant_etl.toml`，具体格式见 [DATA_CONTRACTS](../data-contracts.md)，执行命令见 [RUNBOOK](../runbook.md)。
 
+交付仅包含 TOML 配置模板与本地正式配置；不保留 JSON 配置或 JSON 配置兼容代码。
+
 ## 2. 执行阶段
 
 | 阶段 | 工作 | 通过条件 |

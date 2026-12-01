@@ -11,6 +11,9 @@
   `config/quant_etl.example.toml`, with secrets empty.
 - Declare runtime dependencies once in `pyproject.toml`; `requirements.txt`
   installs this project. Do not add unused third-party libraries.
+- Configuration is TOML-only. Do not restore JSON configuration templates or
+  JSON fallback loaders. JSON manifests and command output are data contracts,
+  not configuration files.
 
 ## Data integrity and operations
 

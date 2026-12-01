@@ -50,6 +50,13 @@ class BuildTest(unittest.TestCase):
             with self.assertRaises(tomllib.TOMLDecodeError):
                 load_config(path)
 
+    def test_json_configuration_is_not_supported(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "legacy.json"
+            path.write_text('{"tasks": {"adjustment_factors": {}}}', encoding="utf-8")
+            with self.assertRaises(tomllib.TOMLDecodeError):
+                load_config(path)
+
     def test_build_honors_configured_patterns_and_encodings(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

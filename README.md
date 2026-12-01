@@ -51,6 +51,9 @@ python -m venv .venv
 
 ## 3. 初始化唯一配置文件
 
+配置只支持 TOML，不保留 JSON 配置文件或 JSON 解析兼容分支。
+数据产物 manifest.json 和控制台 JSON 汇总继续使用原格式。
+
 仅第一次安装时复制脱敏模板：
 
 ```powershell

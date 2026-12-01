@@ -14,6 +14,8 @@
 
 ### Changed
 
+- 清除旧 JSON 配置忽略规则，明确仅支持 TOML；增加 JSON 配置拒绝测试，相关文档同步更新。JSON manifest 与控制台汇总不变。
+
 - 唯一配置迁移为 TOML，保留原参数与秘密值；Python 3.11+ 用 tomllib，3.9/3.10 安装 tomli 条件依赖。manifest 和控制台结果仍是 JSON。
 
 - 文档按公共架构与任务领域分目录；执行计划使用 plans/issue-N-<purpose>.md，新增文档索引，避免任务增多后覆盖同名全局计划。

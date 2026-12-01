@@ -87,6 +87,9 @@ flowchart TD
 
 配置统一使用 TOML 的 tasks 分段，不再读取 JSON 配置；旧命令名仍保留兼容映射。新的文档统一使用任务命名空间。包安装与命令分发不要求加载其他任务的业务实现。
 
+仓库与本地均不保留旧 JSON 配置或其忽略规则；配置解析没有 JSON 回退。
+旧命令映射仅涉及命令名称，并不提供 JSON 配置兼容。
+
 `requirements.txt` 安装本项目；`pyproject.toml` 声明 Python 3.9/3.10 的 tomli 条件依赖、Python 版本与 setuptools 构建后端。测试使用 unittest 标准库，当前不需要额外的开发依赖文件。
 
 ## 6. 生命周期与运行限制
