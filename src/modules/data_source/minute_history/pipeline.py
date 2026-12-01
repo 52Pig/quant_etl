@@ -31,7 +31,10 @@ def json_text(value):
     if isinstance(value, Decimal):
         if not value.is_finite():
             raise ValueError('nonfinite decimal')
-        return str(value)
+        if value == 0:
+            return '0'
+        text = format(value, 'f')
+        return text.rstrip('0').rstrip('.') if '.' in text else text
     if isinstance(value, dict):
         return '{' + ','.join(json.dumps(k, ensure_ascii=False) + ':' + json_text(v)
                               for k, v in value.items()) + '}'
@@ -69,9 +72,9 @@ class Job:
             raise ValueError('invalid year range')
         if self.c['precision'] < 28 or self.c['execution']['max_runtime_seconds'] <= 0:
             raise ValueError('precision/runtime settings invalid')
-        if any(isinstance(v, bool) or not isinstance(v, int) or not 0 <= v <= 12
+        if any(isinstance(v, bool) or not isinstance(v, int) or not 0 <= v <= 40
                for v in self.c.get('output_precision', {}).values()):
-            raise ValueError('output precision must be an integer between 0 and 12')
+            raise ValueError('output precision must be an integer between 0 and 40')
         if self.c['execution']['max_workers'] != 1 or self.c['execution']['max_open_files'] < 4:
             raise ValueError('this streaming implementation supports one worker and requires at least four file slots')
         fs = self.c['features']
@@ -375,8 +378,10 @@ def training_features(job, code, date):
                 else:
                     places = (precision.get('percent', 4) if unit == 'percent' else
                               precision.get('market_value', 4) if unit == 'CNY_100000000' else
-                              precision.get('amount', 8) if unit == 'CNY_10000' else
-                              precision.get('valuation', 4))
+                              precision.get('amount_wan', 8) if unit == 'CNY_10000' else
+                              precision.get('price', 28) if unit == 'CNY' else
+                              precision.get('volume', 18) if unit == 'lot_100_shares' else
+                              precision.get('share_capital', 4))
                     with localcontext() as context:
                         context.prec = job.c['precision']
                         numeric = Decimal(str(value))
@@ -586,11 +591,42 @@ def legacy_transform_record(job, code, date, raw, factor, anchor, metadata, weig
             info[field] = rounded(Decimal(str(info[field])), 'valuation', 4) if info.get(field) is not None else None
         for field in ('total_mv', 'circ_mv'):
             info[field] = rounded(info[field], 'market_value', 4)
+        for field in ('bar_open', 'bar_close', 'bar_high', 'bar_low', 'pre_close', 'vwap'):
+            info[field] = rounded(info[field], 'price', 28)
+        for field in ('adjustment_weight', 'adjustment_offset', 'adj_factor', 'latest_adj_factor'):
+            info[field] = rounded(info[field], 'adjustment', 28)
+        for field in ('total_share', 'float_share', 'free_share'):
+            info[field] = rounded(Decimal(str(info[field])), 'share_capital', 4) if info[field] is not None else None
+        info['daily_volume'] = rounded(info['daily_volume'], 'volume', 18)
         for row in minutes:
+            for index in (1, 2, 3, 4, 7, 9):
+                row[index] = rounded(row[index], 'price', 28)
+            row[5] = rounded(row[5], 'volume', 18)
             row[8] = rounded(row[8], 'percent', 4)
             row[10] = rounded(row[10], 'percent', 4)
             row[6] = rounded(row[6], 'amount_wan', 8)
         info['daily_amount'] = rounded(info['daily_amount'], 'amount_wan', 8)
+        tolerance = Decimal(job.c.get('raw_price_tolerance', '1e-24'))
+        for source, row in zip(raw, minutes):
+            for source_index, output_index in ((1, 1), (2, 3), (3, 4), (4, 2)):
+                replay = (row[output_index] - info['adjustment_offset']) / info['adjustment_weight']
+                if abs(replay - source[source_index]) > tolerance:
+                    raise ValueError('configured decimal caps exceed raw price replay tolerance')
+        # Final fail-closed guard: a future numeric field cannot bypass the cap.
+        def check_caps(value):
+            if isinstance(value, dict):
+                for child in value.values():
+                    check_caps(child)
+            elif isinstance(value, list):
+                for child in value:
+                    check_caps(child)
+            elif isinstance(value, float):
+                raise ValueError('binary float in quant output')
+            elif isinstance(value, Decimal) and (not value.is_finite() or
+                    -value.as_tuple().exponent > max(digits.values(), default=28)):
+                raise ValueError('output decimal exceeds configured maximum')
+        check_caps(info)
+        check_caps(minutes)
     return {code.split('.')[0]: {'i': info, 'd': minutes, 'code': code, 'name': info['name']}}
 
 

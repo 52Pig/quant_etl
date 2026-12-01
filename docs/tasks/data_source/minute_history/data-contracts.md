@@ -4,6 +4,10 @@
 
 ### 每日训练特征准入（2026-12-01修订）
 
+所有JSON数值均设置最大小数位，不是固定补零：percent/market_value/valuation/share_capital为4位，amount_wan为8位，volume为18位，price/adjustment为28位。由唯一TOML配置，超限使用ROUND_HALF_UP（含负数），不直接向零截断；序列化去掉尾零和小数点，不输出负零或科学计数法。此规则同样覆盖VWAP、前收盘、股本、因子、分钟价差和嵌套features；无穷/NaN/二进制float拒绝输出。
+
+价格/因子保留28位、手数18位是为复权回放和源量守恒预留，不代表通常会输出这么多位。价格上限配置过低导致反算超过raw_price_tolerance时直接失败，不发布失真样本。每日与分钟量额仍由独立验收检查；源精度高于上限且无法守恒时拒绝通过，不静默接受。37项测试、五日9,948个小数数值检查通过，分钟值与前版一致；source_differences仍为10，未放行全量。
+
 quant_data保存证券当日行情和经过审查的紧凑数值特征，不承担Tushare全量归档。i.features_schema_version=2；i.features.<接口>只有status、values和units（失败可附reason），不保存rows历史列表、缓存引用、公告正文或财报。
 
 | 类别 | 当前处理 | 单位与时间 |
@@ -11,8 +15,8 @@ quant_data保存证券当日行情和经过审查的紧凑数值特征，不承�
 | daily_basic | 15项非键指标映射到既有i，不复制代码、日期、收盘 | PE/PB/PS/量比4位，市值亿元，日终可用 |
 | moneyflow | 当日大小单买卖、净流入数值白名单 | 手/万元；厂商统计口径，日终或更晚披露 |
 | margin_detail | 当日融资融券余额、买卖及偿还 | 金额亿元4位、券数量万股4位；日终或更晚披露 |
-| stk_limit | 仅up_limit/down_limit，不复制pre_close | 原始价格元4位；统一按日终契约使用 |
-| block_trade | 当日record_count、total_vol、total_amount | 成交量手4位、金额万元8位；不含交易对手/逐笔列表 |
+| stk_limit | 仅up_limit/down_limit，不复制pre_close | 原始价格元，最多28位；统一按日终契约使用 |
+| block_trade | 当日record_count、total_vol、total_amount | 成交量手最多18位、金额万元8位；不含交易对手/逐笔列表 |
 | top_list/top_inst | 暂不写入 | 多原因/多日榜及席位统计可能重复，待独立去重聚合与披露时间验收 |
 | 分红、增减持、解禁、回购、质押、股东持仓、财务三表/指标/预告 | 不写入历史明细或每日缓存索引，不由分钟任务批量采集 | 后续独立归档任务；按公告时点生成的明确特征通过验收后再接入 |
 | stk_factor_pro | 当前不写入 | 供应商bfq与本项目复权基准不同，公式、窗口、单位未经认证；后续验证后以唯一命名准入 |
@@ -62,12 +66,12 @@ daily_basic中的股息率仍属于当日标量，不因移除dividend历史列�
 | turnover_pct、turnover_free_pct | 百分数% | 4位；优先同日可靠数据，区分流通/自由流通定义 |
 | 股息率等百分比 | 百分数% | 4位 |
 | total_mv、circ_mv | 亿元 | 4位，Tushare万元÷10000 |
-| total_share、float_share、free_share | 万股 | 保留来源精度 |
+| total_share、float_share、free_share | 万股 | 最多4位 |
 | daily_volume | 手 | 与分钟第5列汇总一致 |
 | daily_amount | 万元 | 8位，与分钟金额汇总在舍入预算内一致 |
 | pe、pe_ttm、pb_mrq、ps、ps_ttm、volume_ratio | 倍 | 4位；不同定义不视作同义重复 |
-| bar_open/high/low/close、pre_close、vwap | 元 | 保留价格精度，明确复权口径 |
-| adjustment_weight、adjustment_offset | 无量纲/元 | 保留高精度，不按展示类指标舍入 |
+| bar_open/high/low/close、pre_close、vwap | 元 | 最多28位，明确复权口径 |
+| adjustment_weight、adjustment_offset、adj_factor、latest_adj_factor | 无量纲/元 | 最多28位，反算误差超限失败 |
 
 - 删除xt_bk。收盘只保留bar_close，不再重复daily_close；行业名称只保留industry_name，不重复industry_level1。i内不保留同义复制字段，也不堆放未实现指标占位。
 - 行业使用有有效期的申万一级名称；sector_list列二、三级历史行业归属，附来源/有效日期与覆盖范围。概念、地域等历史成员未取得时不得用当前名单回填；历史行业有效期不等于严格历史分类版本认证。

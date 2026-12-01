@@ -37,11 +37,15 @@ supplier_amount_tolerance = "0.51"
 disk_safety_multiplier = "1.25"
 
 [tasks.minute_history.output_precision]
-# 百分比统一按百分数数值保留4位，不是比例；高精度价格/变换不舍入。
+# 数值按类别限制最大小数位；ROUND_HALF_UP，序列化去掉无意义尾零。
 percent = 4
 market_value = 4
 valuation = 4
 amount_wan = 8
+price = 28
+adjustment = 28
+volume = 18
+share_capital = 4
 
 [tasks.minute_history.approval]
 # 仅在样本和特征覆盖实际验收后由人工修改；不能用来绕过自动校验。

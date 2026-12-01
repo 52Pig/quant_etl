@@ -15,6 +15,40 @@ from modules.data_source.minute_history.pipeline import (
 
 
 class MinuteHistoryTests(unittest.TestCase):
+    def test_all_output_decimal_categories_have_caps(self):
+        with tempfile.TemporaryDirectory() as directory:
+            job = self.job(Path(directory))
+            job.c['output_precision'] = {'price': 28, 'adjustment': 28, 'volume': 18,
+                'share_capital': 4, 'percent': 4, 'valuation': 4, 'market_value': 4, 'amount_wan': 8}
+            raw = [['09:31', *(Decimal('11.123456789012345678901234567890123') for _ in range(4)),
+                    Decimal('15044.999999999998'), Decimal('123456.78')]]
+            metadata = {'daily': {'values': {'pre_close': Decimal('11.7')}},
+                        'daily_basic': {'values': {'float_share': Decimal('1940560.123456789')}}}
+            with __import__('decimal').localcontext() as ctx:
+                ctx.prec = 60
+                weight = Decimal(1) / 3
+            rec = legacy_transform_record(job, '000001.SZ', '20250102', raw,
+                    Decimal('1.1234567890123456789012345678901'), Decimal(5), metadata,
+                    weight, Decimal('-.1234567890123456789012345678901'))['000001']
+            self.assertEqual(rec['i']['float_share'], Decimal('1940560.1235'))
+            self.assertEqual(-rec['i']['vwap'].as_tuple().exponent, 28)
+            self.assertEqual(-rec['i']['adjustment_weight'].as_tuple().exponent, 28)
+            parsed = json.loads(json_text(rec), parse_float=Decimal)
+            def check(value):
+                if isinstance(value, dict):
+                    for child in value.values(): check(child)
+                elif isinstance(value, list):
+                    for child in value: check(child)
+                elif isinstance(value, Decimal):
+                    self.assertLessEqual(-value.as_tuple().exponent, 28)
+            check(parsed)
+            self.assertEqual(json_text(Decimal('1.230000')), '1.23')
+            self.assertEqual(json_text(Decimal('-0.000')), '0')
+            job.c['output_precision']['price'] = 2
+            with self.assertRaisesRegex(ValueError, 'replay tolerance'):
+                legacy_transform_record(job, '000001.SZ', '20250102', raw,
+                    Decimal(1), Decimal(5), metadata, weight, Decimal('-.1234'))
+
     def test_daily_feature_policy_and_aggregation(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

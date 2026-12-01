@@ -2,6 +2,8 @@
 
 ## 训练特征缓存与离线运行
 
+output_precision统一配置全部8类数值的小数位上限；整数/短小数不补零。默认价格/复权参数28位、手数18位、万元金额8位、股本/百分比/估值/亿元市值4位。降低价格精度前须通过反算容差和独立量额守恒；失败不得跳过。decimal_precision_verification.json记录本次全字段扫描结果。
+
 tasks.minute_history.features.enrich_training_samples=true开启紧凑日级分组；training_daily_apis仅允许moneyflow、margin_detail、block_trade、stk_limit。已移除training_event_apis/event_date_fields；分钟任务不请求事件/财务全历史作为每日特征。features探测命令仅用于显式接口评估，不是sample必经步骤。
 
 i.features_schema_version=2，检查status/values/units；没有历史rows、缓存索引或training_ready保证。龙虎榜、技术指标及公告/财务明细暂不注入，原因及准入要求见data-contracts.md。结果feature_cutoff=after_close，必须处理实际披露延迟。
