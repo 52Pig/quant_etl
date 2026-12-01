@@ -1,26 +1,74 @@
-# Data Contracts
+# 数据契约
 
-## Baseline CSV
+本契约对应 `src/modules/data_source/adjustment_factor/pipeline.py`。输入输出位置和编码来自唯一配置文件，规则不能靠修改文件名或猜测代码绕过。
 
-Required columns: `code`, `date`, `adj_factor`. Extra columns are ignored.
-Dates must be `YYYYMMDD` and no later than the configured cutoff. Codes are six
-digits plus `.SZ`, `.SH` or `.BJ`. Factors must be positive finite numbers.
-Short numeric portions are malformed and are quarantined from output. Their
-source value and hypothetical left-padded candidate are recorded in the run
-manifest for investigation; no guessed symbol is created. Two conflicting
-canonical rows fail the run.
+## 1. 基准 CSV
 
-The row `code` is authoritative. A misleading filename does not reassign rows.
-Legacy `T` plus five-digit exchange codes are retained as separate historical
-securities; they are never guessed or merged into a later six-digit code.
+- 在 `baseline_dir` 直接按 `baseline_pattern` 匹配，不递归搜索子目录。
+- 使用 `baseline_encoding` 解码，模板默认 utf-8-sig。
+- 必须包含 `code,date,adj_factor`；额外列忽略。
+- 合法记录日期不晚于 `baseline_cutoff`，日期格式接受 YYYYMMDD 或带连字符形式，归一为 YYYYMMDD，并校验日历日期。
+- 按行内 `code` 分配证券。源文件名可以带代码后缀，也可能命名不一致；不能用文件名覆盖行内归属。
 
-## Snapshot ZIP
+## 2. 每日快照 ZIP
 
-The ZIP filename is `YYYY-MM-DD.zip`; it contains exactly one GB18030 CSV. Each
-row's `date` must equal the archive date. A code may occur once per snapshot.
+- 从 `snapshot_root` 递归匹配 `snapshot_pattern`，再筛选严格命名为 YYYY-MM-DD.zip 的文件。
+- 只选择 `baseline_cutoff < date <= snapshot_end` 的归档，末日快照必须存在。
+- ZIP 必须通过 CRC 检查，并且只有一个非目录成员；该成员按 CSV 解析，使用 `snapshot_encoding`，模板默认 gb18030。
+- 同一快照中有效记录日期必须与 ZIP 日期一致。
+- 同证券同日相同十进制因子可去重；不同值立即报错。
 
-## Output CSV
+重复日期归档的当前选择规则：仅当候选中恰有一个直接父目录名称与日期对应的 YYYY-MM 一致时，选择该候选并记录被拒路径；其他歧义失败。单一归档不因其父目录名字不匹配而自动拒绝。此选择规则不是“按最新下载时间选择”。
 
-UTF-8, LF line endings, columns `code,date,adj_factor`. One file per code. Dates
-are sorted and unique. Original decimal text is retained to avoid needless
-precision churn.
+不符合严格日期 ZIP 命名的文件不参与选择；如仍有带 (1) 的下载副本，应在独立的源数据整理任务中核对，不能假定本任务自动合并所有下载副本。
+
+## 3. 证券代码与因子
+
+| 项 | 当前规则 |
+| --- | --- |
+| 标准代码 | 六位数字加 .SZ / .SH / .BJ，去两端空白并转大写 |
+| 历史代码 | T 加五位数字及交易所后缀，作为独立证券保留，不推测后继代码 |
+| 短数字代码 | 丢弃，不自动补零生成证券；在 manifest 的 code_corrections 留下来源、候选代码与处理原因 |
+| 其他非法代码 | 失败退出 |
+| 因子 | 用 Decimal 校验有限且大于零；保留原始十进制文本，避免无谓舍入 |
+| 同证券同日期 | 相同数值合并；冲突拒绝发布 |
+
+短代码属于隔离记录，不等同于成功补全的数据；验收时需要审阅异常清单。证券全集是有效基准代码与有效快照代码的并集，新增证券自动创建 CSV。
+
+示例：
+
+```csv
+code,date,adj_factor
+000001.SZ,20250822,1.00000000000000001
+000001.SZ,20250825,1.1
+```
+
+## 4. 输出
+
+每只证券一个 `<code>.csv`，列严格固定为 `code,date,adj_factor`，换行使用 LF，字符编码来自 `encoding`。行内代码与文件名一致，日期严格递增且不重复；空文件不合法。新上市证券只从实际首次出现日期开始，不填造上市前数据。
+
+正式目录只包含证券 CSV 和 manifest。发布前使用临时 staging，成功后直接改名；失败时清理，不能把半成品作为正式输出。
+
+## 5. manifest.json
+
+manifest 使用 UTF-8，schema_version 当前为 1：
+
+| 节点 | 用途 |
+| --- | --- |
+| pipeline / created_at | 数据产品标识与生成时间 |
+| config | 本次生效的非秘密路径和处理参数 |
+| statistics | 输入数量、证券数量、行数与处理统计 |
+| baseline_manifest | 基准文件路径和 SHA-256 |
+| snapshot_manifest | 选择的快照路径、日期、SHA-256 与有效行数 |
+| symbols | 每只证券行数、首次和末次日期 |
+| rejected_snapshot_archives | 被归档选择规则排除的路径与原因 |
+| code_corrections | 异常短代码及其隔离记录；名称不代表已经纠正证券归属 |
+| validation | 发布前完整校验结果 |
+
+配置凭据不写入 manifest。manifest 包含本地数据路径与运行信息，只存放在数据目录，不提交 Git。
+
+## 6. 验证范围
+
+独立校验逐行检查输出字段、代码、合法日期、排序、因子和非空文件；manifest 存在时还核对证券集合、逐证券行数/日期与总数。指定截止日时，目前只要求至少一只证券的末日等于该日，不能据此断言所有活跃证券已经完整覆盖全部交易日。
+
+manifest 缺失时，裸 CSV 结构校验仍可通过并返回 manifest_present=false；正式发布验收要求该值为 true。独立校验不会重新计算源文件哈希，也不对照交易日历或外部厂商因子；如需要源文件未变化的证据，应另外按 manifest 核对哈希。

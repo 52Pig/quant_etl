@@ -7,8 +7,10 @@ name = "quant-etl"
 version = "0.1.0"
 description = "Reproducible, audited ETL pipelines for quantitative market data."
 requires-python = ">=3.9"
+dependencies = []
 license = {text = "MIT"}
 authors = [{name = "52Pig"}]
+readme = "README.md"
 
 [project.scripts]
 quant-etl = "modules.cli:main"

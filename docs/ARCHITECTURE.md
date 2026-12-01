@@ -1,48 +1,114 @@
-# Architecture
+# 架构设计
 
-Each small data-processing task owns one business module. The shared CLI only
-selects a task; it contains no market-data rules. This keeps future tasks out of
-the adjustment-factor implementation without splitting every task into scripts.
+## 1. 目标与边界
 
-```text
-src/modules/
-  __main__.py                 python -m modules
-  cli.py                      explicit task registry and dispatch
-  data_source/
-    adjustment_factor/
-      pipeline.py            read, merge, validate and publish this data product
-tests/
-  test_adjustment_factors.py  data-quality regressions
-  test_cli.py                 task dispatch and compatibility
-config/
-  quant_etl.json              one local configuration (Git-ignored)
-  quant_etl.example.json      same structure, empty credentials
+本项目是可扩展的本地量化数据处理工具集。按 `src/modules/<业务领域>/<任务>/` 划分任务，每个小任务有一个主处理脚本。统一入口负责分发，任务负责业务规则；配置、测试、数据产物各自独立。
+
+当前只有 `data_source/adjustment_factor`。不引入尚无实际需求的调度服务、数据库、消息队列或通用 ETL 框架。业务处理只用标准库，安装信息与将来的运行依赖以 `pyproject.toml` 为准。
+
+## 2. 模块划分
+
+| 位置 | 职责 |
+| --- | --- |
+| `src/modules/__main__.py` | python -m modules 入口 |
+| `src/modules/cli.py` | TASKS 注册表、旧命令映射、任务分发 |
+| `src/modules/data_source/adjustment_factor/pipeline.py` | 本任务配置解析、读取、合并、校验和发布 |
+| `config/quant_etl.json` | 唯一本地配置；按 tasks 分段，共享凭据在根节点 |
+| `config/quant_etl.example.json` | 与本地同结构的脱敏模板 |
+| `tests/` | 独立任务测试与入口测试 |
+| `CHANGELOG.md` | 面向版本的变更摘要 |
+| `docs/changes/issue-1.md` | 本任务实现与验证记录 |
+
+主脚本内通过函数及不可变 dataclass 分隔职责，目录隔离不同任务。仅当多个真实任务需要相同行为时才提取公共模块，不为单个小任务提前拆成大量文件。
+
+## 3. 数据流向图
+
+```mermaid
+flowchart TD
+    C["唯一配置 quant_etl.json"] -. "路径、日期、编码、执行参数" .-> L["load_config"]
+    B["历史基准 CSV"] --> R["read_baseline：逐行校验、证券归属"]
+    Z["每日快照 ZIP"] --> S["select_snapshot_archives：日期范围及重复归档选择"]
+    S --> T["read_snapshot：CRC、解码、日期与因子检查"]
+    L -.-> R
+    L -.-> S
+    L -.-> T
+    R --> M["证券代码集合取并集；同证券同日精确比较与合并"]
+    T --> M
+    M --> W["临时 staging-PID：排序后的逐证券 CSV"]
+    R --> H["输入哈希、覆盖统计、异常处理记录"]
+    T --> H
+    H --> J["staging 内 manifest.json"]
+    W --> V["validate：结构、日期、代码、因子与 manifest 一致性"]
+    J --> V
+    V --> G{"校验通过？"}
+    G -->|是| P["os.replace：临时目录原子改名为正式输出"]
+    G -->|否| F["异常退出并清理本次 staging"]
+    P --> O["正式目录：逐证券 CSV 和 manifest.json"]
 ```
 
-Register each new task in `cli.TASKS`, add its directory and focused tests, and put
-its configuration under `tasks.<task_name>` in the same JSON. Shared credentials
-stay at the root. Extract common helpers only when multiple real tasks need
-them. Each task exposes `main(argv)` and callable build/validation functions.
+输入只读，基准后新增证券也进入输出集合。staging 是最终输出的临时名称，成功后直接改名，不再复制一份长期中间数据。程序拒绝覆盖已有正式目录，也不会自动创建备份。
 
-The adjustment-factor task reads paths, date boundaries, encodings, file patterns
-and execution limits from `tasks.adjustment_factors`. The loader and CLI retain
-compatibility with the previously documented layout and commands. Code
-reorganization does not require regenerating data.
+## 4. 调用关系图
 
-Sources remain immutable. Staging exists only during a build, is renamed on
-success and removed on failure. No permanent intermediate dataset is required.
-The manifest records input hashes and per-security coverage. Credentials are
-excluded from Git and the manifest.
+```mermaid
+flowchart TD
+    E["quant-etl 控制台命令"] --> CLI["modules.cli.main"]
+    PY["python -m modules"] --> ENTRY["modules.__main__"]
+    ENTRY --> CLI
+    CLI --> REG["TASKS 查找并 import_module"]
+    REG --> MAIN["adjustment_factor.pipeline.main"]
+    DIRECT["直接执行 pipeline.py"] --> MAIN
+    MAIN --> ARG["parser：build / validate 与 --config"]
+    ARG --> CONF["load_config → AdjustmentFactorConfig"]
+    CONF --> WHICH{"子命令"}
+    WHICH -->|build| BUILD["build"]
+    WHICH -->|validate| VALID["validate"]
+    BUILD --> SEL["select_snapshot_archives"]
+    BUILD --> RS["read_snapshot"]
+    BUILD --> RB["read_baseline"]
+    RS --> ROW["validate_row / normalize_factor"]
+    RB --> ROW
+    BUILD --> MERGE["_insert：Decimal 精确冲突检查"]
+    BUILD --> WRITE["write_factor_csv / atomic_write_json"]
+    BUILD --> VALID
+    VALID --> RB
+    BUILD --> PUBLISH["os.replace 发布目录"]
+    BUILD --> CLEAN["异常处理：清理本次 staging"]
+    MAIN --> JSON["输出 JSON 汇总；失败返回非零状态"]
+```
 
-## Issue-to-code traceability
+`validate` 命令会读取配置，但不会调用 `build`，也不会修改数据。manifest 存在时对照文件集合、行数和起止日期；单独验证裸 CSV 目录时可没有 manifest，因此 `manifest_present` 必须单独检查。
 
-1. Develop issue #N on `codex/issue-N-<description>`, not `main`.
-2. Include `Refs #N` in commits so GitHub links the commits to the issue.
-3. Open a PR against the default branch. Describe the solution and verification,
-   and put `Closes #N` in the body for a complete solution. Use `Refs #N` for
-   partial work.
-4. GitHub closes the issue through that closing keyword when the PR is merged
-   into the default branch. Pushing a branch alone does not close it.
+## 5. 配置与依赖
 
-The issue defines requirements and acceptance. The PR presents changes and
-verification evidence; the manifest records the actual data run.
+任务配置位于 `tasks.adjustment_factors`。路径、日期、文件匹配规则、编码、超时与进度间隔属于运行参数；证券代码、CSV 字段与冲突拒绝规则属于数据契约，不作为随意关闭的开关。完整参数见 [README](../README.md)。
+
+`credentials` 为共享配置节点。当前离线复权任务不调用 Tushare，token 可以为空，且不写入 manifest。相对数据路径按工作目录解析，部署建议使用绝对路径。
+
+旧版扁平配置与旧命令名保留兼容映射；新的文档统一使用任务命名空间。包安装与命令分发不要求加载其他任务的业务实现。
+
+`requirements.txt` 安装本项目；`pyproject.toml` 显式声明运行依赖为空、Python 版本与 setuptools 构建后端。测试也使用标准库，当前不需要额外的开发依赖文件。
+
+## 6. 生命周期与运行限制
+
+1. 校验配置及目录，拒绝已有正式输出。
+2. 创建本次 PID 对应的 staging，读取快照并索引基准。
+3. 按证券逐个合并、排序、写出，输出有界进度信息。
+4. 写 manifest，完整校验，再发布。
+5. 捕获失败时删除本次 staging，并重新抛出错误。
+
+`max_runtime_seconds` 目前在构建循环边界协作检查，不是强制中断单次文件 I/O 的硬超时，也不约束独立校验命令。若部署环境要求严格墙钟时限，应由调用进程监督并在超时后结束其子进程；不能只结束等待就宣称任务停止。
+
+同一输出目录不支持并发构建，不能让多个作业竞争发布。强制结束、断电或系统崩溃可能留下 staging；清理前必须核对目录归属与进程状态。当前没有自动断点续跑。
+
+## 7. 扩展任务与变更追踪
+
+新增任务步骤：
+
+1. 建立 `src/modules/<领域>/<任务>/`，在该目录放主处理脚本和必要的包入口。
+2. 实现 `main(argv)` 及可独立测试的处理/校验函数。
+3. 在 `cli.TASKS` 注册命令，配置添加 `tasks.<任务名>`，仍只保留一个正式配置。
+4. 添加合成数据测试，更新 README、相关契约和运行说明。
+5. 更新 `CHANGELOG.md` 及 `docs/changes/issue-N.md`，提交引用 `Refs #N`。
+
+issue 描述问题与验收；分支承载实现；提交通过引用建立可追踪关系；PR 汇总方案和证据。只有完整解决方案使用 `Closes #N`，且合并到默认分支后才会自动关闭。数据 manifest 记录输入与产物，不代替代码变更文档。

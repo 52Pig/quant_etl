@@ -1,18 +1,45 @@
 # Repository Instructions
 
-- Put each task in its own directory under `src/modules/<domain>/<task>/` and register
-  it in `cli.TASKS`. Keep business rules out of the shared CLI. Extract common
-  helpers only after multiple tasks actually need them.
-- Use one local configuration, with task sections under `tasks.<task_name>` and
-  shared credentials at the root. Commit only its sanitized example.
-- Develop on a task branch and reference its issue with `Refs #N` in commits.
-  Include verification in PRs; use `Closes #N` only for a complete solution.
+## Layout and configuration
 
-- Treat all configured market-data inputs as immutable.
-- Never publish partial output. Use staging, complete validation, then atomic rename.
-- Reject conflicting duplicate facts; do not silently choose a value.
-- Preserve decimal factor text unless a documented normalization requires otherwise.
-- Add focused tests for every new data-quality or source-selection rule.
-- Long-running jobs require bounded progress reporting and cleanup on failure.
-- Do not commit market datasets, credentials, generated manifests or local paths
-  beyond the checked-in example configuration.
+- Put each task under `src/modules/<domain>/<task>/`, with one main business
+  script for small tasks. Register its `main(argv)` in `modules.cli.TASKS`.
+  Keep business rules out of the shared CLI. Extract helpers only when multiple
+  actual tasks need them.
+- Maintain one local `config/quant_etl.json`: task settings under `tasks.<name>`
+  and shared credentials at the root. Commit only the structurally matching
+  `config/quant_etl.example.json`, with secrets empty.
+- Declare runtime dependencies once in `pyproject.toml`; `requirements.txt`
+  installs this project. Do not add unused third-party libraries.
+
+## Data integrity and operations
+
+- Treat configured inputs as immutable. Preserve decimal factor text, compare
+  conflicting facts precisely, and never silently choose a conflicting value.
+- Use temporary staging, complete validation and atomic publication. Do not
+  create permanent intermediate datasets or automatic backups.
+- Reject existing output rather than overwriting it without a defined strategy.
+- Add focused tests for new data-quality and source-selection rules.
+- Bound loops, retries and waits. Long tasks need a timeout strategy, progress
+  logging and known process ownership. On failure/cancellation, verify whether
+  the actual process stopped; clean up only confirmed task-owned resources.
+- Do not commit datasets, credentials, generated manifests or local paths beyond
+  the checked-in example configuration.
+
+## Changes, issues and documentation
+
+- Never modify main directly. Use a task branch and `Refs #N` in commits.
+  Include solution and verification evidence in PRs; `Closes #N` is only for
+  complete solutions and closes the issue after merging to the default branch.
+- Every code change must update `CHANGELOG.md` and its task record at
+  `docs/changes/issue-N.md` in the same commit. Record motivation, affected
+  modules, config/interface/data impact, actual verification and open limits.
+  Reference earlier commits where useful; do not fabricate the current
+  commit's self-referential hash before it exists.
+- Keep README deployment steps, RUNBOOK commands, DATA_CONTRACTS,
+  EXECUTION_PLAN and ARCHITECTURE consistent with implementation. Update data
+  flow and call graphs when relationships change.
+- Verify documented installation with a clean virtual environment when changing
+  packaging/setup. Distinguish configured CI coverage from observed results.
+- Do not claim CSV structure checks prove trading-calendar completeness or
+  external-provider parity. Record remaining business checks explicitly.
