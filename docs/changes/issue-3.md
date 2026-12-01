@@ -1,5 +1,10 @@
 # issue #3 变更记录
 
+## 2026-12-01：历史名称503非阻塞修复
+
+- 复现000016.SZ namechange指定字段和默认字段均503，不能靠换fields解决。新增annual.nonblocking_apis=[namechange]，代码仅允许该非核心接口使用此策略；其他核心接口仍抛错。
+- 有界重试失败写report_dir/YYYY/metadata_failures/代码.namechange.json，并纳入依赖哈希，不写成功缓存。输出historical_name_status=request_failed，名称保留未知，不填当前名称或把失败当无更名。
+- 42项测试通过，新增失败证据/成功缓存隔离及daily不能通过配置豁免回归。已核实旧进程退出，重启2025任务复用已有依赖；此前失败清理stage，因此需从头重建行情，不能宣称断点续写。
 ## 2026-12-01：按证券全年取数并立即解析
 
 - 真实测试推翻未提交的按月方案：2025年1月moneyflow恰好返回6000条，仅覆盖两日；不能宣称整月完整。逗号多代码daily/daily_basic返回空、moneyflow返回两代码486行，不能把接口之间当作相同参数实现。

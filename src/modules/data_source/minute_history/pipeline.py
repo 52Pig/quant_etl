@@ -416,6 +416,8 @@ def daily_metadata(job, code, date):
                        'availability': 'end_of_day_retrospective', 'values': rows[0]}
         evidence.append({'path': str(path), 'sha256': cached_sha(job, path)})
     wrapped, path = feature_request(job, 'namechange', {'ts_code': code})
+    result['historical_name_status'] = ('request_failed' if wrapped.get('acquisition_error') else
+                                        'available' if api_rows(wrapped) else 'no_matching_records')
     names = [row for row in api_rows(wrapped)
              if row.get('ts_code') == code and row.get('start_date') and row['start_date'] <= date
              and (not row.get('end_date') or row['end_date'] >= date)]
@@ -609,7 +611,22 @@ class AnnualMetadata:
                 right, _ = partition(dict(query, start_date=next_day.strftime('%Y%m%d')))
                 return left + right, left_path
             return rows, path
-        rows, path = partition(params)
+        try:
+            rows, path = partition(params)
+        except RuntimeError as error:
+            if api != 'namechange' or api not in self.settings.get('nonblocking_apis', []):
+                raise
+            # Failure evidence is separate from successful API caches. Never
+            # cache a failed request as a valid empty supplier response.
+            self.job.check()
+            path = self.job.reports / str(self.year) / 'metadata_failures' / (params['ts_code']+'.'+api+'.json')
+            failure = {'status': 'request_failed', 'api': api, 'params': params,
+                       'reason': str(error), 'observed_at': datetime.now(timezone.utc).isoformat()}
+            save(path, failure)
+            with self.lock:
+                self.dependencies[str(path)] = {'path': str(path), 'sha256': sha(path)}
+            print('Nonblocking metadata failure: {} {}; recorded explicitly'.format(api, params['ts_code']), flush=True)
+            return (api, params.get('is_new', 'all')), ({}, path)
         indexed, seen = {}, set()
         for row in rows:
             key = row.get('trade_date', 'all') if api in self.daily_apis else 'all'
@@ -680,8 +697,11 @@ class AnnualMetadata:
         indexed, path = self.tables[key]
         rows = indexed.get(params.get('trade_date', 'all'), [])
         fields = list(rows[0]) if rows else []
-        return {'response': {'data': {'fields': fields,
-                'items': [[r.get(k) for k in fields] for r in rows]}}}, Path(path)
+        wrapped = {'response': {'data': {'fields': fields,
+                'items': [[r.get(k) for k in fields] for r in rows]}}}
+        if Path(path).parent.name == 'metadata_failures':
+            wrapped['acquisition_error'] = True
+        return wrapped, Path(path)
 
 
 def prepare_year(job, year):
@@ -995,6 +1015,8 @@ def legacy_transform_record(job, code, date, raw, factor, anchor, metadata, weig
                  'name_source': '', 'industry_source': '', 'industry_name': None,
                  'sector_list_as_of_date': '', 'sector_list_source': ''})
     historical_name = metadata.get('historical_name')
+    if 'historical_name_status' in metadata:
+        info['historical_name_status'] = metadata['historical_name_status']
     if historical_name:
         info.update({'name': historical_name['name'], 'name_as_of_date': historical_name['start_date'],
                      'name_source': 'tushare.namechange'})

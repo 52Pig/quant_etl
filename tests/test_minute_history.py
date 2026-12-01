@@ -16,6 +16,28 @@ from modules.data_source.minute_history.pipeline import (
 
 
 class MinuteHistoryTests(unittest.TestCase):
+    def test_name_failure_is_explicit_and_core_failure_still_blocks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            job = self.job(root)
+            job.config_path = Path('config/quant_etl.example.toml').resolve()
+            job.paths['annual_cache_dir'] = root/'cache'
+            job.c['annual'] = {'response_limits':{'daily':6000,'namechange':10000},
+                'max_partitions_per_query':3,'max_total_rows':100,
+                'max_memory_bytes':2**40,'nonblocking_apis':['namechange','daily']}
+            provider = AnnualMetadata(job,2025)
+            provider.daily_apis = ['daily']
+            with patch('modules.data_source.minute_history.pipeline.api_request',side_effect=RuntimeError('503')):
+                key,table = provider.fetch(('namechange',{'ts_code':'000016.SZ'}))
+                provider.tables[key] = table
+                provider.active_code = '000016.SZ'
+                wrapped,path = provider.request('namechange',{'ts_code':'000016.SZ'})
+                self.assertTrue(wrapped['acquisition_error'])
+                self.assertEqual(json.loads(path.read_text())['status'],'request_failed')
+                self.assertEqual(list((root/'cache').glob('**/*.gz')),[])
+                with self.assertRaises(RuntimeError):
+                    provider.fetch(('daily',{'ts_code':'000016.SZ','start_date':'20250101','end_date':'20251231'}))
+
     def test_annual_date_partition_respects_cap_and_exact_filters(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
