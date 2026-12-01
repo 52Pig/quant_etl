@@ -16,6 +16,26 @@ from modules.data_source.minute_history.pipeline import (
 
 
 class MinuteHistoryTests(unittest.TestCase):
+    def test_annual_metadata_reuses_failure_status_without_disk_read(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            job = self.job(root)
+            job.config_path = Path('config/quant_etl.example.toml').resolve()
+            job.paths['annual_cache_dir'] = root/'cache'
+            job.c['annual'] = {'cache_only_apis': []}
+            job.c['features'].update(sample_daily_apis=[], training_daily_apis=[])
+            provider = AnnualMetadata(job, 2025)
+            failure = root/'metadata_failures'/'daily.json'
+            provider.active_code = '000001.SZ'
+            provider.tables[('daily', 'all')] = ({'20250102': [{'ts_code': '000001.SZ'}]}, failure)
+            provider.failure_statuses[str(failure)] = 'deferred_performance'
+
+            with patch('pathlib.Path.read_text', side_effect=AssertionError('re-read failure file')):
+                result, _ = provider.request('daily', {'ts_code': '000001.SZ', 'trade_date': '20250102'})
+
+            self.assertTrue(result['acquisition_error'])
+            self.assertEqual(result['acquisition_status'], 'deferred_performance')
+
     def test_cache_only_features_defer_without_network_and_preserve_reason(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

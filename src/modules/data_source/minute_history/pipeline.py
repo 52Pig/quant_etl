@@ -584,7 +584,7 @@ class AnnualMetadata:
     def __init__(self, job, year):
         self.job, self.year = job, year
         self.settings = job.c['annual']
-        self.tables, self.dependencies = {}, {}
+        self.tables, self.dependencies, self.failure_statuses = {}, {}, {}
         self.lock = Lock()
         self.completed = 0
         self.row_count = 0
@@ -669,6 +669,7 @@ class AnnualMetadata:
             save(path, failure)
             with self.lock:
                 self.dependencies[str(path)] = {'path': str(path), 'sha256': sha(path)}
+                self.failure_statuses[str(path)] = status
             print('Nonblocking metadata failure: {} {}; recorded explicitly'.format(api, params['ts_code']), flush=True)
             return (api, params.get('is_new', 'all')), ({}, path)
         indexed, seen = {}, set()
@@ -759,7 +760,9 @@ class AnnualMetadata:
                 'items': [[r.get(k) for k in fields] for r in rows]}}}
         if Path(path).parent.name == 'metadata_failures':
             wrapped['acquisition_error'] = True
-            wrapped['acquisition_status'] = json.loads(Path(path).read_text(encoding='utf-8'))['status']
+            wrapped['acquisition_status'] = self.failure_statuses.get(str(path))
+            if wrapped['acquisition_status'] is None:
+                wrapped['acquisition_status'] = json.loads(Path(path).read_text(encoding='utf-8'))['status']
         return wrapped, Path(path)
 
 
