@@ -21,6 +21,14 @@
 
 ## 命名与新增规则
 
+### 规划中的任务
+
+| 领域 / 模块 | 执行计划 | 变更记录 | 状态 |
+| --- | --- | --- | --- |
+| data_source / minute_history | [#3 分钟数据倒序构建](tasks/data_source/minute_history/plans/issue-3-build-minute-history.md) | [issue #3](changes/issue-3.md) | 规划；代码与正式数据未实施 |
+
+任务数据契约和运行手册在接口设计落实时新增，不创建空占位文件。
+
 ```text
 docs/
 ├── README.md
