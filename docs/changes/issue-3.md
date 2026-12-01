@@ -1,5 +1,11 @@
 # issue #3 变更记录
 
+## 2026-12-01：可选日特征服务失败不再阻断行情
+
+- 用户明确涨跌停缺失可接受；不按固定10%猜测，规则涉及交易日、市场板块、历史ST及上市初期限制，本次不推算。
+- 配置nonblocking_apis加入stk_limit/moneyflow/margin_detail/block_trade，namechange沿用。新增ApiUnavailable仅表示有界请求后的传输/服务失败，与日期/身份/截断完整性错误分离，后者仍抛错；daily/daily_basic和因子/源量价仍严格处理。
+- 可选接口失败保留单独报告证据和依赖哈希，i.features状态request_failed、values空；不冒充no_matching_records或0，build不再因这些明确允许的缺失中断。
+- 43项测试通过，新增stk_limit失败状态穿透到输出与单日触限不能豁免回归。重启前核实无旧年度进程；成功依赖缓存复用，因旧失败stage已清理而从首只重建，不宣称断点续写。
 ## 2026-12-01：历史名称503非阻塞修复
 
 - 复现000016.SZ namechange指定字段和默认字段均503，不能靠换fields解决。新增annual.nonblocking_apis=[namechange]，代码仅允许该非核心接口使用此策略；其他核心接口仍抛错。

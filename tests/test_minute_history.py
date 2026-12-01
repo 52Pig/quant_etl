@@ -16,6 +16,35 @@ from modules.data_source.minute_history.pipeline import (
 
 
 class MinuteHistoryTests(unittest.TestCase):
+    def test_limit_failure_keeps_request_failed_and_truncation_still_blocks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            job = self.job(root)
+            job.config_path = Path('config/quant_etl.example.toml').resolve()
+            job.paths['annual_cache_dir'] = root/'cache'
+            job.c['features'].update(training_daily_apis=['stk_limit'],max_rows_per_response=2000)
+            job.c['annual'] = {'response_limits':{'stk_limit':1},'max_partitions_per_query':3,
+                'max_total_rows':100,'max_memory_bytes':2**40,'nonblocking_apis':['stk_limit']}
+            provider = AnnualMetadata(job,2025)
+            provider.daily_apis = ['stk_limit']
+            params = {'ts_code':'000036.SZ','start_date':'20250102','end_date':'20250102'}
+            with patch('modules.data_source.minute_history.pipeline.api_request',side_effect=RuntimeError('503')):
+                key,table = provider.fetch(('stk_limit',params))
+            provider.tables[key] = table
+            provider.active_code = '000036.SZ'
+            job.annual_metadata = provider
+            groups,evidence = training_features(job,'000036.SZ','20250102')
+            self.assertEqual(groups['stk_limit']['status'],'request_failed')
+            self.assertEqual(groups['stk_limit']['values'],{})
+            self.assertEqual(len(evidence),1)
+            path = root/'response'
+            path.write_text('response')
+            wrapped = {'response':{'data':{'fields':['ts_code','trade_date'],
+                'items':[['000036.SZ','20250102']]}}}
+            with patch('modules.data_source.minute_history.pipeline.api_request',return_value=(wrapped,path)):
+                with self.assertRaisesRegex(RuntimeError,'possible truncation'):
+                    provider.fetch(('stk_limit',params))
+
     def test_name_failure_is_explicit_and_core_failure_still_blocks(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

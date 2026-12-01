@@ -29,6 +29,7 @@ annual.api_workers默认2、max_partitions_per_query100、max_total_rows2000万�
 
 ## 验收与源差异
 
+可选日特征的请求失败现在也允许非阻塞：annual.nonblocking_apis包含namechange/stk_limit/moneyflow/margin_detail/block_trade；metadata_failures保留证据，失败分组输出request_failed。只有服务/传输失败可豁免，截断/错日期/错身份仍停止。涨跌停接口缺失不按10%或市场粗算补值，避免忽略历史板块、ST和上市初期规则。
 annual.nonblocking_apis=[namechange]用于名称网关503：失败记录在metadata_failures，i.historical_name_status=request_failed且name未知，任务继续解析股票行情。仅此接口允许非阻塞；核心daily/因子/量价错误仍停止。失败依赖不写入成功响应缓存；后续运行仍会尝试重新取得名称。
 supplier_difference_policy有两种明确选择：
 

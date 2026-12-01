@@ -28,6 +28,12 @@ except ModuleNotFoundError:
 
 FIELDS = ('open', 'high', 'low', 'close', 'vol', 'amount')
 CODE = re.compile(r'^[0-9]{6}\.(SH|SZ|BJ)$')
+
+
+class ApiUnavailable(RuntimeError):
+    """Bounded transport/provider failure; distinct from data-integrity errors."""
+
+
 PIPELINE_SHA256 = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
 
 
@@ -461,6 +467,10 @@ def training_features(job, code, date):
         job.check()
         try:
             wrapped, path = feature_request(job, api, {'ts_code': code, 'trade_date': date})
+            if wrapped.get('acquisition_error'):
+                groups[api] = {'status': 'request_failed', 'values': {}, 'units': {}}
+                evidence.append({'path': str(path), 'sha256': cached_sha(job, path)})
+                continue
             rows = api_rows(wrapped)
             if len(rows) >= job.c['features']['max_rows_per_response']:
                 raise RuntimeError('possible truncated response; pagination required')
@@ -579,7 +589,7 @@ class AnnualMetadata:
             try:
                 wrapped, path = api_request(self.cache_job, api, query, fields)
             except RuntimeError as error:
-                raise RuntimeError('annual {} {} failed: {}'.format(api, params['ts_code'], error)) from error
+                raise ApiUnavailable('annual {} {} failed: {}'.format(api, params['ts_code'], error)) from error
             data = wrapped['response']['data']
             rows = api_rows(wrapped)
             if len(rows) > cap:
@@ -613,8 +623,9 @@ class AnnualMetadata:
             return rows, path
         try:
             rows, path = partition(params)
-        except RuntimeError as error:
-            if api != 'namechange' or api not in self.settings.get('nonblocking_apis', []):
+        except ApiUnavailable as error:
+            optional = {'namechange', 'stk_limit', 'moneyflow', 'margin_detail', 'block_trade'}
+            if api not in optional or api not in self.settings.get('nonblocking_apis', []):
                 raise
             # Failure evidence is separate from successful API caches. Never
             # cache a failed request as a valid empty supplier response.
@@ -872,8 +883,9 @@ def build_year(job, year):
                     if date not in calendar or date not in factors:
                         raise ValueError('source date missing calendar/exact factor: {} {}'.format(code, date))
                     metadata, _ = daily_metadata(job, code, date)
-                    if any(group['status'] == 'request_failed' for group in
-                           metadata.get('training_features', {}).values()):
+                    if any(group['status'] == 'request_failed' and
+                           api not in settings.get('nonblocking_apis', [])
+                           for api, group in metadata.get('training_features', {}).items()):
                         raise RuntimeError('annual feature request failed')
                     missing_daily += metadata['daily']['source'] == 'unavailable'
                     missing_basic += 'daily_basic' not in metadata

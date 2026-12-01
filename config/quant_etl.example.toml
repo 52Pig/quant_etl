@@ -70,7 +70,7 @@ max_open_files = 256
 max_workers = 1
 
 [tasks.minute_history.annual]
-nonblocking_apis = ["namechange"]
+nonblocking_apis = ["namechange", "stk_limit", "moneyflow", "margin_detail", "block_trade"]
 api_workers = 2
 max_partitions_per_query = 100
 max_total_rows = 20000000
