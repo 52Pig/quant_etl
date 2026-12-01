@@ -29,6 +29,7 @@ annual.api_workers默认2、max_partitions_per_query100、max_total_rows2000万�
 
 ## 验收与源差异
 
+最新策略以用户“全部Tushare缺失不阻碍解析”为准，覆盖下方早期限制：nonblocking_apis涵盖daily/daily_basic/index_member_all等全部当前特征接口。无效外部响应不参与计算；tushare_metadata_gaps.csv列代码/日期/接口字段/状态，tushare-missing-data.md随每股完成刷新汇总，metadata_failures保留原因。缺少日历时标未验证；源ZIP和复权因子、价格量额错误仍停止。
 可选日特征的请求失败现在也允许非阻塞：annual.nonblocking_apis包含namechange/stk_limit/moneyflow/margin_detail/block_trade；metadata_failures保留证据，失败分组输出request_failed。只有服务/传输失败可豁免，截断/错日期/错身份仍停止。涨跌停接口缺失不按10%或市场粗算补值，避免忽略历史板块、ST和上市初期规则。
 annual.nonblocking_apis=[namechange]用于名称网关503：失败记录在metadata_failures，i.historical_name_status=request_failed且name未知，任务继续解析股票行情。仅此接口允许非阻塞；核心daily/因子/量价错误仍停止。失败依赖不写入成功响应缓存；后续运行仍会尝试重新取得名称。
 supplier_difference_policy有两种明确选择：

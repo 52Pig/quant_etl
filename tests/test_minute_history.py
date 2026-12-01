@@ -16,7 +16,7 @@ from modules.data_source.minute_history.pipeline import (
 
 
 class MinuteHistoryTests(unittest.TestCase):
-    def test_limit_failure_keeps_request_failed_and_truncation_still_blocks(self):
+    def test_limit_failure_and_truncation_are_recorded_without_using_bad_values(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             job = self.job(root)
@@ -42,10 +42,11 @@ class MinuteHistoryTests(unittest.TestCase):
             wrapped = {'response':{'data':{'fields':['ts_code','trade_date'],
                 'items':[['000036.SZ','20250102']]}}}
             with patch('modules.data_source.minute_history.pipeline.api_request',return_value=(wrapped,path)):
-                with self.assertRaisesRegex(RuntimeError,'possible truncation'):
-                    provider.fetch(('stk_limit',params))
+                key,table = provider.fetch(('stk_limit',params))
+                self.assertEqual(table[0],{})
+                self.assertIn('possible truncation',json.loads(table[1].read_text())['reason'])
 
-    def test_name_failure_is_explicit_and_core_failure_still_blocks(self):
+    def test_name_and_daily_failures_are_explicit_not_successful_empty_cache(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             job = self.job(root)
@@ -64,8 +65,9 @@ class MinuteHistoryTests(unittest.TestCase):
                 self.assertTrue(wrapped['acquisition_error'])
                 self.assertEqual(json.loads(path.read_text())['status'],'request_failed')
                 self.assertEqual(list((root/'cache').glob('**/*.gz')),[])
-                with self.assertRaises(RuntimeError):
-                    provider.fetch(('daily',{'ts_code':'000016.SZ','start_date':'20250101','end_date':'20251231'}))
+                _,table = provider.fetch(('daily',{'ts_code':'000016.SZ','start_date':'20250101','end_date':'20251231'}))
+                self.assertEqual(table[0],{})
+                self.assertEqual(json.loads(table[1].read_text())['api'],'daily')
 
     def test_annual_date_partition_respects_cap_and_exact_filters(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -122,7 +124,7 @@ class MinuteHistoryTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError,'date filter ignored'):
                     provider.fetch(query)
                 wrapped['response']['data']['items'] = [['000001.SZ','20250102']]*2
-                with self.assertRaisesRegex(RuntimeError,'possible truncation'):
+                with self.assertRaisesRegex(ValueError,'duplicate daily security key'):
                     provider.fetch(query)
 
     def test_annual_build_publish_validate_and_tamper(self):

@@ -408,9 +408,12 @@ def features(job):
 def daily_metadata(job, code, date):
     result = {}
     evidence = []
+    result['tushare_status'] = {}
     for api in job.c['features']['sample_daily_apis']:
         wrapped, path = feature_request(job, api, {'ts_code': code, 'trade_date': date})
         rows = api_rows(wrapped)
+        result['tushare_status'][api] = ('request_failed' if wrapped.get('acquisition_error') else
+                                        'available' if rows else 'no_matching_records')
         if not rows and getattr(job, 'annual_metadata', None) is not None:
             if api == 'daily':
                 result['daily'] = {'source': 'unavailable', 'values': {'pre_close': None}}
@@ -428,13 +431,22 @@ def daily_metadata(job, code, date):
              if row.get('ts_code') == code and row.get('start_date') and row['start_date'] <= date
              and (not row.get('end_date') or row['end_date'] >= date)]
     if len(names) > 1:
-        raise ValueError('overlapping historical security names')
+        if getattr(job, 'annual_metadata', None) is None:
+            raise ValueError('overlapping historical security names')
+        result['historical_name_status'] = 'ambiguous_records'
+        names = []
     result['historical_name'] = names[0] if names else None
+    result['tushare_status']['namechange'] = (result['historical_name_status']
+        if not names else 'available')
+    if not names and result['tushare_status']['namechange'] == 'available':
+        result['tushare_status']['namechange'] = 'no_matching_records'
     evidence.append({'path': str(path), 'sha256': cached_sha(job, path)})
     industry_rows = []
+    industry_failed = False
     for is_new in ('Y', 'N'):
         wrapped, path = feature_request(job, 'index_member_all', {'ts_code': code, 'is_new': is_new})
         rows = api_rows(wrapped)
+        industry_failed = industry_failed or bool(wrapped.get('acquisition_error'))
         if len(rows) >= 2000:
             raise ValueError('industry response may be truncated')
         industry_rows.extend(rows)
@@ -443,10 +455,18 @@ def daily_metadata(job, code, date):
              and row.get('in_date') and row['in_date'] <= date
              and (not row.get('out_date') or date < row['out_date'])}
     if len(valid) > 1:
-        raise ValueError('ambiguous dated industry membership')
+        if getattr(job, 'annual_metadata', None) is None:
+            raise ValueError('ambiguous dated industry membership')
+        valid = {}
+        industry_failed = True
+    if industry_failed:
+        valid = {}
+    result['tushare_status']['index_member_all'] = ('unavailable_or_ambiguous' if industry_failed else
+                                                   'available' if valid else 'no_matching_records')
     result['historical_industry'] = next(iter(valid.values()), None)
     if job.c['features'].get('enrich_training_samples', False):
         result['training_features'], extra = training_features(job, code, date)
+        result['tushare_status'].update({api: group['status'] for api, group in result['training_features'].items()})
         evidence.extend(extra)
     return result, evidence
 
@@ -594,6 +614,8 @@ class AnnualMetadata:
             rows = api_rows(wrapped)
             if len(rows) > cap:
                 raise ValueError('documented response limit exceeded: ' + api)
+            if api in self.daily_apis and api != 'block_trade' and len({r.get('trade_date') for r in rows}) != len(rows):
+                raise ValueError('duplicate daily security key: ' + api)
             for row in rows:
                 if row.get('ts_code') != params['ts_code']:
                     raise ValueError('security filter ignored: ' + api)
@@ -623,14 +645,16 @@ class AnnualMetadata:
             return rows, path
         try:
             rows, path = partition(params)
-        except ApiUnavailable as error:
-            optional = {'namechange', 'stk_limit', 'moneyflow', 'margin_detail', 'block_trade'}
+        except (RuntimeError, ValueError) as error:
+            optional = {'namechange', 'stk_limit', 'moneyflow', 'margin_detail', 'block_trade',
+                        'daily', 'daily_basic', 'index_member_all'}
             if api not in optional or api not in self.settings.get('nonblocking_apis', []):
                 raise
             # Failure evidence is separate from successful API caches. Never
             # cache a failed request as a valid empty supplier response.
             self.job.check()
-            path = self.job.reports / str(self.year) / 'metadata_failures' / (params['ts_code']+'.'+api+'.json')
+            path = self.job.reports / str(self.year) / 'metadata_failures' / (
+                params['ts_code']+'.'+api+'.'+params.get('is_new','all')+'.json')
             failure = {'status': 'request_failed', 'api': api, 'params': params,
                        'reason': str(error), 'observed_at': datetime.now(timezone.utc).isoformat()}
             save(path, failure)
@@ -657,9 +681,23 @@ class AnnualMetadata:
         self.job.check()
         self.daily_apis = list(dict.fromkeys(self.job.c['features']['sample_daily_apis'] +
                                            self.job.c['features']['training_daily_apis']))
-        wrapped, path = api_request(self.cache_job, 'trade_cal', {
-            'exchange': 'SSE', 'start_date': str(self.year)+'0101', 'end_date': str(self.year)+'1231'})
-        rows = api_rows(wrapped)
+        try:
+            wrapped, path = api_request(self.cache_job, 'trade_cal', {
+                'exchange': 'SSE', 'start_date': str(self.year)+'0101', 'end_date': str(self.year)+'1231'})
+            rows = api_rows(wrapped)
+        except (RuntimeError, ValueError) as error:
+            self.job.check()
+            path = self.job.reports / str(self.year) / 'metadata_failures' / 'trade_cal.json'
+            save(path, {'status': 'request_failed', 'reason': str(error)})
+            # Dates come from actual source rows; this domain is not an invented
+            # trading calendar or a claim that every calendar day was traded.
+            first = datetime(self.year, 1, 1)
+            last = datetime(self.year + 1, 1, 1)
+            rows = [{'cal_date': (first + timedelta(days=i)).strftime('%Y%m%d'), 'is_open': 1}
+                    for i in range((last-first).days)]
+            self.calendar_verified = False
+        else:
+            self.calendar_verified = True
         calendar = [r['cal_date'] for r in rows if str(r['is_open']) == '1']
         if (len(set(calendar)) != len(calendar) or not calendar or
                 any(not re.fullmatch(str(self.year)+r'\d{4}', d) for d in calendar)):
@@ -867,12 +905,28 @@ def build_year(job, year):
     stock_stats = []
     differences = missing_daily = missing_basic = total_days = total_minutes = 0
     difference_examples = []
+    metadata_gaps = {}
+    def write_gap_document():
+        lines = ['# {} Tushare缺失与失败记录'.format(year), '',
+            '随解析更新；缺失不等于0，也不表示无交易。行情源价格、量额和因子错误仍阻止发布。', '',
+            '逐股票、交易日、接口/字段和状态见 tushare_metadata_gaps.csv。', '',
+            '| 接口/字段及状态 | 受影响证券日数 |', '| --- | ---: |']
+        lines.extend('| {} | {} |'.format(key, count) for key, count in sorted(metadata_gaps.items()))
+        lines.extend(['', '交易日历供应商已校验：{}'.format(getattr(provider, 'calendar_verified', False)),
+                      '当前已完成证券日：{}'.format(total_days), ''])
+        path = report_dir / 'tushare-missing-data.md'
+        temporary = path.with_suffix('.md.tmp')
+        temporary.write_text('\n'.join(lines), encoding='utf-8')
+        os.replace(temporary, path)
     stage.mkdir()
     started = time.monotonic()
     try:
         with zipfile.ZipFile(job.archive(year)) as archive, (report_dir / 'supplier_differences.csv').open(
-                'w', encoding='utf-8-sig', newline='') as discrepancy_file:
+                'w', encoding='utf-8-sig', newline='') as discrepancy_file, (
+                report_dir / 'tushare_metadata_gaps.csv').open('w', encoding='utf-8-sig', newline='') as gap_file:
             writer = csv.writer(discrepancy_file)
+            gap_writer = csv.writer(gap_file)
+            gap_writer.writerow(['code', 'trade_date', 'interface_or_field', 'status'])
             writer.writerow(['code', 'date', 'field', 'source', 'supplier', 'difference', 'unit'])
             for stock_index, (code, member) in enumerate(entries, 1):
                 job.check()
@@ -883,6 +937,16 @@ def build_year(job, year):
                     if date not in calendar or date not in factors:
                         raise ValueError('source date missing calendar/exact factor: {} {}'.format(code, date))
                     metadata, _ = daily_metadata(job, code, date)
+                    gaps = [(api, status) for api, status in metadata.get('tushare_status', {}).items()
+                            if status != 'available']
+                    for api in ('daily', 'daily_basic'):
+                        for field, value in metadata.get(api, {}).get('values', {}).items():
+                            if value is None:
+                                gaps.append((api+'.'+field, 'null_field'))
+                    for api, status in gaps:
+                        gap_writer.writerow([code, date, api, status])
+                        key = api + ': ' + status
+                        metadata_gaps[key] = metadata_gaps.get(key, 0) + 1
                     if any(group['status'] == 'request_failed' and
                            api not in settings.get('nonblocking_apis', [])
                            for api, group in metadata.get('training_features', {}).items()):
@@ -890,6 +954,11 @@ def build_year(job, year):
                     missing_daily += metadata['daily']['source'] == 'unavailable'
                     missing_basic += 'daily_basic' not in metadata
                     record, _ = legacy_record(job, code, date, raw, factors[date], anchors[code], metadata)
+                    info = record[code.split('.')[0]]['i']
+                    for field in info['daily_basic_coverage']['missing_source_fields']:
+                        gap_writer.writerow([code, date, 'daily_basic.'+field, 'missing_field'])
+                        key = 'daily_basic.'+field+': missing_field'
+                        metadata_gaps[key] = metadata_gaps.get(key, 0) + 1
                     payload = json_text(record)
                     verify_annual_day(job, code, date, raw, payload, factors[date], anchors[code])
                     name = 'hs_quant_base_' + date + '.json'
@@ -930,6 +999,8 @@ def build_year(job, year):
                 if not stock_days:
                     raise ValueError('empty source security: ' + code)
                 stock_stats.append({'code': code, 'days': stock_days, 'minutes': stock_minutes})
+                gap_file.flush()
+                write_gap_document()
                 if shutil.disk_usage(stage).free < job.c['execution']['min_free_bytes']:
                     raise RuntimeError('annual disk reserve reached')
                 if working_set_bytes() > settings['max_memory_bytes']:
@@ -959,6 +1030,7 @@ def build_year(job, year):
             'supplier_differences': differences, 'supplier_difference_examples': difference_examples,
             'supplier_difference_policy': settings['supplier_difference_policy'],
             'missing_daily_metadata': missing_daily, 'missing_daily_basic': missing_basic,
+            'tushare_metadata_gaps': metadata_gaps,
             'source_arithmetic_checked': True, 'adjustment_basis': 'daily_adj_divided_by_latest_adj',
             'outputs': {name: {'sha256': state['hash'].hexdigest(),
                        'security_days': state['security_days'], 'minutes': state['minutes']}
@@ -971,6 +1043,7 @@ def build_year(job, year):
         save(report_dir / 'progress.json', dict(accepted, phase='complete', pid=os.getpid(), target=str(target)))
         return accepted
     except BaseException as error:
+        write_gap_document()
         for handle in handles.values():
             handle.close()
         save(report_dir / 'progress.json', {'phase': 'failed', 'pid': os.getpid(),
@@ -1027,6 +1100,8 @@ def legacy_transform_record(job, code, date, raw, factor, anchor, metadata, weig
                  'name_source': '', 'industry_source': '', 'industry_name': None,
                  'sector_list_as_of_date': '', 'sector_list_source': ''})
     historical_name = metadata.get('historical_name')
+    if 'tushare_status' in metadata:
+        info['tushare_status'] = metadata['tushare_status']
     if 'historical_name_status' in metadata:
         info['historical_name_status'] = metadata['historical_name_status']
     if historical_name:

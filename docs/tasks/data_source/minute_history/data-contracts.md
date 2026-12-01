@@ -111,6 +111,7 @@ daily_basic中的股息率仍属于当日标量，不因移除dividend历史列�
 
 ## 年度发布与差异契约
 
+最新授权覆盖此前非阻塞限制：所有Tushare特征接口包括daily/daily_basic/行业，服务失败、空记录、空字段或异常数据都记录为不可用，不阻止源分钟转换，也不使用错误数据。输出i.tushare_status及独立tushare_metadata_gaps.csv追踪逐股票日接口/字段缺口，tushare-missing-data.md动态汇总。日历失败标未认证并继续按源实际日期解析；源因子、原始量价合法性和守恒校验不可豁免。
 可选nonblocking_apis允许namechange、stk_limit、moneyflow、margin_detail、block_trade的有界服务/传输失败；不允许吞掉字段身份/日期不匹配、响应触限等完整性错误。失败独立留证，特征status=request_failed、values为空，不当作成功空数据或0。涨跌停本次不推算：固定10%及仅按市场区分都不足以覆盖历史板块、ST和新股限制规则。
 annual.nonblocking_apis仅允许namechange：历史名称请求在有界重试后失败，i.historical_name_status=request_failed，name为空，失败证据独立存报告并哈希追踪；不伪造历史名称，不当作成功空响应，不影响源价格量额解析。日线/因子等核心失败不能通过此配置豁免。
 当前年度依赖按股票全年范围获取，取完一股就转换该股，不再先等待全市场逐日/整月下载。按MCP描述使用ts_code/start_date/end_date/fields；不传未经清单声明的通用分页参数。响应达到接口上限则二分日期区间，超界/单日仍满额时拒绝，不把条数刚好触限的整月响应当完整。元数据内存只保留当前股票；依赖原始响应仍只缓存一份。
