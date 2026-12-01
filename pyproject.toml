@@ -11,7 +11,7 @@ license = {text = "MIT"}
 authors = [{name = "52Pig"}]
 
 [project.scripts]
-quant-etl = "quant_etl.adjustment_factors:main"
+quant-etl = "quant_etl.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

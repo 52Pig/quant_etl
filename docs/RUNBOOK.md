@@ -6,7 +6,7 @@ From the repository root:
 
 ```powershell
 $env:PYTHONPATH = "$PWD\src"
-python -m quant_etl build-adjustment-factors --config config\quant_etl.json
+python -m quant_etl adjustment-factors build --config config\quant_etl.json
 ```
 
 The command reads `config/quant_etl.json` by default. For a separate config,
@@ -14,17 +14,17 @@ pass `--config path\to\file.json`. To initialize a workstation, copy
 `config/quant_etl.example.json` to `config/quant_etl.json` and edit the local
 paths/credentials. The local file is ignored by Git.
 
-All operational parameters are in this JSON: `paths` defines both inputs and
+Task parameters are under `tasks.adjustment_factors` in this JSON: `paths` defines both inputs and
 the output, `adjustment_factors` defines cutoff/end dates, filename patterns and
 baseline/snapshot/output encodings, and `execution.max_runtime_seconds` bounds
-the build. Credentials are optional for this offline pipeline and are never
+the build. Root-level credentials are optional for this offline pipeline and are never
 included in the generated manifest. Edit configuration rather than Python code.
 
 The same business script can also be run directly without package installation:
 
 ```powershell
-python src\quant_etl\adjustment_factors.py build-adjustment-factors --config config\quant_etl.json
-python src\quant_etl\adjustment_factors.py validate-adjustment-factors --config config\quant_etl.json
+python src\quant_etl\tasks\adjustment_factors.py build --config config\quant_etl.json
+python src\quant_etl\tasks\adjustment_factors.py validate --config config\quant_etl.json
 ```
 
 The command refuses to overwrite an existing output directory. Rename or
@@ -33,7 +33,7 @@ archive an old published output before intentionally rebuilding it.
 ## Validate
 
 ```powershell
-python -m quant_etl validate-adjustment-factors --config config\quant_etl.json
+python -m quant_etl adjustment-factors validate --config config\quant_etl.json
 ```
 
 The validation command reads `output_dir` and `snapshot_end` from the same

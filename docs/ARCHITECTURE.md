@@ -1,19 +1,47 @@
 # Architecture
 
-The project uses one business script, `src/quant_etl/adjustment_factors.py`,
-containing configuration, CSV/ZIP reading, merge rules, validation and the CLI.
-The small package entrypoint supports `python -m quant_etl` without duplicating
-any processing logic. Tests remain separate from production code.
+Each small data-processing task owns one business module. The shared CLI only
+selects a task; it contains no market-data rules. This keeps future tasks out of
+the adjustment-factor implementation without splitting every task into scripts.
 
-- `adjustment_factors.py`: the complete configurable processing pipeline.
-- `tests/`: behavioral tests for corruption, conflicts and archive selection.
+```text
+src/quant_etl/
+  __main__.py                 python -m quant_etl
+  cli.py                      explicit task registry and dispatch
+  tasks/
+    adjustment_factors.py     read, merge, validate and publish this data product
+tests/
+  test_adjustment_factors.py  data-quality regressions
+  test_cli.py                 task dispatch and compatibility
+config/
+  quant_etl.json              one local configuration (Git-ignored)
+  quant_etl.example.json      same structure, empty credentials
+```
 
-The pipeline follows immutable-source and data-product principles: source data
-is never changed; every published result is a versioned schema with lineage,
-quality assertions and reproducible configuration. A manifest captures hashes
-and statistics, making a run auditable without relying on an external service.
+Register each new task in `cli.TASKS`, add its module and focused tests, and put
+its configuration under `tasks.<task_name>` in the same JSON. Shared credentials
+stay at the root. Extract common helpers only when multiple real tasks need
+them. Each task exposes `main(argv)` and callable build/validation functions.
 
-One local configuration contains paths, cutoff/end dates, source/output
-encodings, filename patterns, runtime limit and optional credentials. Only its
-sanitized example is tracked. Dataset values, credentials and local paths are
-not embedded in production Python code.
+The adjustment-factor task reads paths, date boundaries, encodings, file patterns
+and execution limits from `tasks.adjustment_factors`. The loader and CLI retain
+compatibility with the previously documented layout and commands. Code
+reorganization does not require regenerating data.
+
+Sources remain immutable. Staging exists only during a build, is renamed on
+success and removed on failure. No permanent intermediate dataset is required.
+The manifest records input hashes and per-security coverage. Credentials are
+excluded from Git and the manifest.
+
+## Issue-to-code traceability
+
+1. Develop issue #N on `codex/issue-N-<description>`, not `main`.
+2. Include `Refs #N` in commits so GitHub links the commits to the issue.
+3. Open a PR against the default branch. Describe the solution and verification,
+   and put `Closes #N` in the body for a complete solution. Use `Refs #N` for
+   partial work.
+4. GitHub closes the issue through that closing keyword when the PR is merged
+   into the default branch. Pushing a branch alone does not close it.
+
+The issue defines requirements and acceptance. The PR presents changes and
+verification evidence; the manifest records the actual data run.

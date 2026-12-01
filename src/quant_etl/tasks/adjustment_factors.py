@@ -208,8 +208,9 @@ def write_factor_csv(path: Path, rows: Iterable[FactorRow], encoding: str) -> Tu
 
 def load_config(path: Path) -> AdjustmentFactorConfig:
     raw = json.loads(path.read_text(encoding="utf-8"))
-    paths = raw["paths"]
-    factor_settings = raw["adjustment_factors"]
+    task = raw["tasks"]["adjustment_factors"] if "tasks" in raw else raw
+    paths = task["paths"]
+    factor_settings = task["adjustment_factors"]
     credentials = raw.get("credentials", {})
     return AdjustmentFactorConfig(
         baseline_dir=Path(paths["baseline_dir"]),
@@ -223,9 +224,9 @@ def load_config(path: Path) -> AdjustmentFactorConfig:
         snapshot_encoding=str(factor_settings["snapshot_encoding"]),
         baseline_pattern=str(factor_settings["baseline_pattern"]),
         snapshot_pattern=str(factor_settings["snapshot_pattern"]),
-        max_runtime_seconds=int(raw["execution"]["max_runtime_seconds"]),
-        progress_every_snapshots=int(raw["execution"]["progress_every_snapshots"]),
-        progress_every_files=int(raw["execution"]["progress_every_files"]),
+        max_runtime_seconds=int(task["execution"]["max_runtime_seconds"]),
+        progress_every_snapshots=int(task["execution"]["progress_every_snapshots"]),
+        progress_every_files=int(task["execution"]["progress_every_files"]),
     )
 
 
@@ -415,12 +416,12 @@ def validate(output: Path, expected_end: str = "", encoding: str = "utf-8") -> d
 
 
 def parser() -> argparse.ArgumentParser:
-    root = argparse.ArgumentParser(prog="quant-etl")
+    root = argparse.ArgumentParser(prog="quant-etl adjustment-factors")
     commands = root.add_subparsers(dest="command", required=True)
-    default_config = Path(__file__).resolve().parents[2] / "config" / "quant_etl.json"
-    build_command = commands.add_parser("build-adjustment-factors")
+    default_config = Path(__file__).resolve().parents[3] / "config" / "quant_etl.json"
+    build_command = commands.add_parser("build")
     build_command.add_argument("--config", type=Path, default=default_config)
-    validate_command = commands.add_parser("validate-adjustment-factors")
+    validate_command = commands.add_parser("validate")
     validate_command.add_argument("--config", type=Path, default=default_config)
     validate_command.add_argument("--output", type=Path)
     validate_command.add_argument("--expected-end", default="")
@@ -429,7 +430,7 @@ def parser() -> argparse.ArgumentParser:
 
 def main(argv: Optional[List[str]] = None) -> int:
     args = parser().parse_args(argv)
-    if args.command == "build-adjustment-factors":
+    if args.command == "build":
         result = build(load_config(args.config))
         result = {
             "pipeline": result["pipeline"],

@@ -5,8 +5,9 @@ import unittest
 import zipfile
 from pathlib import Path
 
-from quant_etl.adjustment_factors import AdjustmentFactorConfig, build, validate
-from quant_etl.adjustment_factors import _insert, load_config, main
+from quant_etl.tasks.adjustment_factors import AdjustmentFactorConfig, build, validate
+from quant_etl.tasks.adjustment_factors import _insert, load_config
+from quant_etl.cli import main
 
 
 def write_csv(path, rows):
@@ -89,7 +90,8 @@ class BuildTest(unittest.TestCase):
                               "progress_every_files": 10},
             }
             config_path = root / "config.json"
-            config_path.write_text(json.dumps(settings), encoding="utf-8")
+            config_path.write_text(json.dumps({"tasks": {"adjustment_factors": settings}}),
+                                   encoding="utf-8")
             self.assertEqual(load_config(config_path).output_dir, output)
             self.assertEqual(main(["validate-adjustment-factors", "--config",
                                    str(config_path)]), 0)
