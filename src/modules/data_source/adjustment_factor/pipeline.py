@@ -418,7 +418,7 @@ def validate(output: Path, expected_end: str = "", encoding: str = "utf-8") -> d
 def parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser(prog="quant-etl adjustment-factors")
     commands = root.add_subparsers(dest="command", required=True)
-    default_config = Path(__file__).resolve().parents[3] / "config" / "quant_etl.json"
+    default_config = Path(__file__).resolve().parents[4] / "config" / "quant_etl.json"
     build_command = commands.add_parser("build")
     build_command.add_argument("--config", type=Path, default=default_config)
     validate_command = commands.add_parser("validate")

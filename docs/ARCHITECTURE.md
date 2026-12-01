@@ -5,11 +5,12 @@ selects a task; it contains no market-data rules. This keeps future tasks out of
 the adjustment-factor implementation without splitting every task into scripts.
 
 ```text
-src/quant_etl/
-  __main__.py                 python -m quant_etl
+src/modules/
+  __main__.py                 python -m modules
   cli.py                      explicit task registry and dispatch
-  tasks/
-    adjustment_factors.py     read, merge, validate and publish this data product
+  data_source/
+    adjustment_factor/
+      pipeline.py            read, merge, validate and publish this data product
 tests/
   test_adjustment_factors.py  data-quality regressions
   test_cli.py                 task dispatch and compatibility
@@ -18,7 +19,7 @@ config/
   quant_etl.example.json      same structure, empty credentials
 ```
 
-Register each new task in `cli.TASKS`, add its module and focused tests, and put
+Register each new task in `cli.TASKS`, add its directory and focused tests, and put
 its configuration under `tasks.<task_name>` in the same JSON. Shared credentials
 stay at the root. Extract common helpers only when multiple real tasks need
 them. Each task exposes `main(argv)` and callable build/validation functions.

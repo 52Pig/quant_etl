@@ -1,12 +1,19 @@
 import contextlib
 import io
 import unittest
+from pathlib import Path
 from unittest.mock import Mock, patch
 
-from quant_etl import cli
+from modules import cli
+from modules.data_source.adjustment_factor.pipeline import parser as task_parser
 
 
 class TaskDispatchTest(unittest.TestCase):
+    def test_task_default_config_resolves_to_project_config(self):
+        project = Path(__file__).resolve().parents[1]
+        self.assertEqual(task_parser().parse_args(["build"]).config,
+                         project / "config" / "quant_etl.json")
+
     def test_independent_task_receives_arguments_and_exit_code(self):
         task = Mock()
         task.main.return_value = 7

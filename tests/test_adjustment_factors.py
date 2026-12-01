@@ -5,9 +5,9 @@ import unittest
 import zipfile
 from pathlib import Path
 
-from quant_etl.tasks.adjustment_factors import AdjustmentFactorConfig, build, validate
-from quant_etl.tasks.adjustment_factors import _insert, load_config
-from quant_etl.cli import main
+from modules.data_source.adjustment_factor.pipeline import AdjustmentFactorConfig, build, validate
+from modules.data_source.adjustment_factor.pipeline import _insert, load_config
+from modules.cli import main
 
 
 def write_csv(path, rows):

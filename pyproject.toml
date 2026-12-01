@@ -11,10 +11,11 @@ license = {text = "MIT"}
 authors = [{name = "52Pig"}]
 
 [project.scripts]
-quant-etl = "quant_etl.cli:main"
+quant-etl = "modules.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+namespaces = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

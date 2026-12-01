@@ -6,7 +6,7 @@ From the repository root:
 
 ```powershell
 $env:PYTHONPATH = "$PWD\src"
-python -m quant_etl adjustment-factors build --config config\quant_etl.json
+python -m modules adjustment-factors build --config config\quant_etl.json
 ```
 
 The command reads `config/quant_etl.json` by default. For a separate config,
@@ -23,8 +23,8 @@ included in the generated manifest. Edit configuration rather than Python code.
 The same business script can also be run directly without package installation:
 
 ```powershell
-python src\quant_etl\tasks\adjustment_factors.py build --config config\quant_etl.json
-python src\quant_etl\tasks\adjustment_factors.py validate --config config\quant_etl.json
+python src\modules\data_source\adjustment_factor\pipeline.py build --config config\quant_etl.json
+python src\modules\data_source\adjustment_factor\pipeline.py validate --config config\quant_etl.json
 ```
 
 The command refuses to overwrite an existing output directory. Rename or
@@ -33,7 +33,7 @@ archive an old published output before intentionally rebuilding it.
 ## Validate
 
 ```powershell
-python -m quant_etl adjustment-factors validate --config config\quant_etl.json
+python -m modules adjustment-factors validate --config config\quant_etl.json
 ```
 
 The validation command reads `output_dir` and `snapshot_end` from the same

@@ -9,8 +9,8 @@ the complete result, records source hashes and statistics, and atomically
 publishes only after all checks pass.
 
 ```powershell
-python -m quant_etl adjustment-factors build --config config\quant_etl.json
-python -m quant_etl adjustment-factors validate --config config\quant_etl.json
+python -m modules adjustment-factors build --config config\quant_etl.json
+python -m modules adjustment-factors validate --config config\quant_etl.json
 ```
 
 See `docs/RUNBOOK.md` for operational details.
@@ -19,4 +19,4 @@ See `docs/RUNBOOK.md` for operational details.
 `config/quant_etl.example.json` is the sanitized template committed to the
 repository. Copy the example locally and fill in credentials only when needed.
 
-Each task has one business module under `src/quant_etl/tasks/`; `cli.py` is the shared task registry. See `docs/ARCHITECTURE.md` for adding tasks and linking issues to code.
+Each task has one business module under `src/modules/<domain>/<task>/`; `cli.py` is the shared task registry. See `docs/ARCHITECTURE.md` for adding tasks and linking issues to code.

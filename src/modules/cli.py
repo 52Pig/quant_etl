@@ -7,7 +7,7 @@ from typing import List, Optional
 
 TASKS = {
     "adjustment-factors": (
-        "quant_etl.tasks.adjustment_factors",
+        "modules.data_source.adjustment_factor.pipeline",
         "Build and validate full-history adjustment-factor CSV files.",
     ),
 }

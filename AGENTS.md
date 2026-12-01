@@ -1,6 +1,6 @@
 # Repository Instructions
 
-- Put one business module per small task in `src/quant_etl/tasks/` and register
+- Put each task in its own directory under `src/modules/<domain>/<task>/` and register
   it in `cli.TASKS`. Keep business rules out of the shared CLI. Extract common
   helpers only after multiple tasks actually need them.
 - Use one local configuration, with task sections under `tasks.<task_name>` and
