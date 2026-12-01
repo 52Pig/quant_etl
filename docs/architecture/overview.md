@@ -4,6 +4,8 @@
 
 ### minute_history 当前实现边界
 
+每日输出与原始归档分离：sample仅调用当日数值白名单moneyflow/margin_detail/stk_limit及block_trade汇总，并读取价格计算所需dividend依赖。i.features不承载历史事件/财报/席位列表或缓存索引。完整Tushare归档为后续独立模块，优先在原位复用已验证的dataset数据；不作为分钟sample的前置全量下载。
+
 截图复核后：输出采用旧i/d布局，价格为逐次公司行为组合的仿射变换，日级保存weight/offset；现金平移不能用因子比值替代。报告移至独立report_dir，按交易日输出，同一天只有一个JSONL。当前包含000001.SZ的5个样本日，只有20250102已与用户截图认证；未支持事件及量额源差异继续阻止全量。
 
 新增 `src/modules/data_source/minute_history/pipeline.py`，共享CLI仅注册该模块，配置仍为唯一TOML，不复制因子任务实现。
@@ -16,7 +18,8 @@ flowchart LR
     Z[只读年度ZIP] --> S[sample: 逐证券流式读取]
     A[历史因子与固定锚点] --> S
     K --> S
-    S --> O[YYYY-sample JSONL/manifest]
+    S --> O[YYYY-sample JSONL: 行情和紧凑当日特征]
+    S --> M[report_dir: manifest和依赖哈希]
     O --> V[独立CSV读取与反算/量额/日线校验]
     Z --> V
     A --> V

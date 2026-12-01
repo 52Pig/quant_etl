@@ -2,11 +2,11 @@
 
 ## 训练特征缓存与离线运行
 
-tasks.minute_history.features.enrich_training_samples=true开启训练候选分组；training_daily_apis、training_event_apis和event_date_fields管理接口及时间键。成功原始响应按请求键gzip缓存，结果manifest记录所使用缓存文件哈希；不要删除cache_dir，否则离线训练前的特征重建会缺依赖。
+tasks.minute_history.features.enrich_training_samples=true开启紧凑日级分组；training_daily_apis仅允许moneyflow、margin_detail、block_trade、stk_limit。已移除training_event_apis/event_date_fields；分钟任务不请求事件/财务全历史作为每日特征。features探测命令仅用于显式接口评估，不是sample必经步骤。
 
-在线先运行sample，再在本地配置把offline=true，可复现同一批样本而不请求Tushare。缺缓存立即失败；失败请求不能当作合法空样本。有无网络不是覆盖率证明，检查features各组状态、training_ready、response_completeness和limitations。
+i.features_schema_version=2，检查status/values/units；没有历史rows、缓存索引或training_ready保证。龙虎榜、技术指标及公告/财务明细暂不注入，原因及准入要求见data-contracts.md。结果feature_cutoff=after_close，必须处理实际披露延迟。
 
-本次offline_replay.json记录了禁止网络重建5日的实际证据；保留原API响应，后续特征处理可以离线重做。财务修订及全历史分页未认证，不宣称完整PIT或全量采集。
+成功依赖响应仍按请求键gzip缓存，manifest记录哈希。offline=true可禁止网络；缺缓存返回失败状态，不能据此认定当日无事件。复权所需dividend缓存仍保留；不因移除每日历史列表删除复现依赖。全量Tushare归档为后续独立任务，本次不执行。
 
 先按项目 README 安装 requirements；所有参数在唯一 TOML 的 tasks.minute_history，token/服务地址在本地 credentials。默认不批准年度全量。
 

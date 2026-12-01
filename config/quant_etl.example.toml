@@ -73,23 +73,8 @@ max_response_bytes = 16777216
 sample_daily_apis = ["daily", "daily_basic"]
 enrich_training_samples = true
 max_rows_per_response = 2000
-training_daily_apis = ["moneyflow", "margin_detail", "top_list", "top_inst", "block_trade", "stk_limit", "stk_factor_pro"]
-training_event_apis = ["stk_holdertrade", "dividend", "share_float", "repurchase", "pledge_stat", "top10_holders", "top10_floatholders", "income", "balancesheet", "cashflow", "fina_indicator", "forecast", "express"]
-
-[tasks.minute_history.features.event_date_fields]
-stk_holdertrade = "ann_date"
-dividend = "ann_date"
-share_float = "ann_date"
-repurchase = "ann_date"
-pledge_stat = "end_date"
-top10_holders = "ann_date"
-top10_floatholders = "ann_date"
-income = "ann_date"
-balancesheet = "ann_date"
-cashflow = "ann_date"
-fina_indicator = "ann_date"
-forecast = "ann_date"
-express = "ann_date"
+# Only reviewed daily numeric groups; archives and unverified factors are separate tasks.
+training_daily_apis = ["moneyflow", "margin_detail", "block_trade", "stk_limit"]
 
 [[tasks.minute_history.samples]]
 code = "000001.SZ"

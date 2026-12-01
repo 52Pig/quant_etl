@@ -15,7 +15,60 @@ from modules.data_source.minute_history.pipeline import (
 
 
 class MinuteHistoryTests(unittest.TestCase):
-    def test_training_events_exclude_future_and_normalize_margin_units(self):
+    def test_daily_feature_policy_and_aggregation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            job = self.job(root)
+            job.c['features'].update({'training_daily_apis': ['block_trade', 'moneyflow'],
+                                     'max_rows_per_response': 2000})
+            path = root / 'response'
+            path.write_text('response')
+            tables = {
+                'block_trade': [dict(ts_code='000001.SZ', trade_date='20250102',
+                                     vol=10, amount=100, buyer='A'),
+                                dict(ts_code='000001.SZ', trade_date='20250102',
+                                     vol=20, amount=220, buyer='B')],
+                'moneyflow': [dict(ts_code='000001.SZ', trade_date='20250102',
+                                   net_mf_amount=Decimal('-12.345678901'),
+                                   unknown_field=999999999999)]}
+            def response(_job, api, params):
+                rows = tables[api]
+                fields = list(rows[0])
+                return {'response': {'data': {'fields': fields,
+                    'items': [[r.get(k) for k in fields] for r in rows]}}}, path
+            with patch('modules.data_source.minute_history.pipeline.api_request', side_effect=response):
+                groups, _ = training_features(job, '000001.SZ', '20250102')
+                self.assertEqual(groups['block_trade']['values'],
+                                 {'record_count': 2, 'total_vol': Decimal('3000'),
+                                  'total_amount': Decimal('320')})
+                self.assertEqual(groups['moneyflow']['values'],
+                                 {'net_mf_amount': Decimal('-12.34567890')})
+                tables['block_trade'][1] = tables['block_trade'][0]
+                with self.assertRaisesRegex(ValueError, 'duplicate block trades'):
+                    training_features(job, '000001.SZ', '20250102')
+                tables['block_trade'] = []
+                job.c['features']['training_daily_apis'] = ['stk_factor_pro']
+                with self.assertRaisesRegex(ValueError, 'allowlist'):
+                    training_features(job, '000001.SZ', '20250102')
+
+    def test_daily_feature_empty_and_wrong_date_are_distinct(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            job = self.job(root)
+            job.c['features'].update({'training_daily_apis': ['margin_detail'],
+                                     'max_rows_per_response': 2000})
+            path = root / 'response'
+            path.write_text('response')
+            wrapped = {'response': {'data': {'fields': ['ts_code', 'trade_date'], 'items': []}}}
+            with patch('modules.data_source.minute_history.pipeline.api_request', return_value=(wrapped, path)):
+                groups, _ = training_features(job, '000001.SZ', '20250102')
+                self.assertEqual(groups['margin_detail']['status'], 'no_matching_records')
+                self.assertEqual(groups['margin_detail']['values'], {})
+                wrapped['response']['data']['items'] = [['000001.SZ', '20250103']]
+                with self.assertRaisesRegex(ValueError, 'security/date mismatch'):
+                    training_features(job, '000001.SZ', '20250102')
+
+    def test_daily_features_do_not_fetch_history_and_normalize_margin_units(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             job = self.job(root)
@@ -34,12 +87,11 @@ class MinuteHistoryTests(unittest.TestCase):
                 return {'response':{'data':{'fields':fields,'items':[[r.get(k) for k in fields] for r in rows]}}}, path
             with patch('modules.data_source.minute_history.pipeline.api_request', side_effect=response):
                 groups, deps = training_features(job, '000001.SZ', '20250102')
-            self.assertEqual(groups['margin_detail']['rows'][0]['rzye'], Decimal('1.2346'))
-            self.assertEqual(groups['margin_detail']['rows'][0]['rqyl'], Decimal(2))
-            self.assertEqual(len(groups['dividend']['rows']), 1)
-            self.assertEqual(groups['dividend']['future_rows_excluded'], 1)
-            self.assertFalse(groups['dividend']['training_ready'])
-            self.assertEqual(len(deps), 2)
+            self.assertEqual(groups['margin_detail']['values']['rzye'], Decimal('1.2346'))
+            self.assertEqual(groups['margin_detail']['values']['rqyl'], Decimal(2))
+            self.assertNotIn('dividend', groups)
+            self.assertEqual(len(deps), 1)
+            self.assertNotIn('rows', groups['margin_detail'])
 
     def test_training_request_error_is_not_empty_event(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -49,7 +101,7 @@ class MinuteHistoryTests(unittest.TestCase):
             with patch('modules.data_source.minute_history.pipeline.api_request', side_effect=RuntimeError('API returned error code 503')):
                 groups, _ = training_features(job, '000001.SZ', '20250102')
             self.assertEqual(groups['moneyflow']['status'], 'request_failed')
-            self.assertFalse(groups['moneyflow']['training_ready'])
+            self.assertEqual(groups['moneyflow']['values'], {})
 
     def test_units_semantic_dedup_and_field_rounding(self):
         with tempfile.TemporaryDirectory() as directory:

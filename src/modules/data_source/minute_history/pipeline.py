@@ -345,123 +345,85 @@ def daily_metadata(job, code, date):
 
 
 def training_features(job, code, date):
-    """Archive complete responses; expose only time-filtered sample feature groups.
+    """Emit bounded daily numeric features; historical archives belong elsewhere.
 
-    Unknown units and corporate-report revisions remain explicitly non-trainable.
-    Successful empty event responses are distinct from failed requests.
+    A successful empty response is not evidence of a zero balance or zero flow.
+    Unsupported API groups are rejected before any request is made.
     """
+    allowed = {'moneyflow', 'margin_detail', 'block_trade', 'stk_limit'}
+    apis = job.c['features']['training_daily_apis']
+    if len(apis) != len(set(apis)) or set(apis) - allowed:
+        raise ValueError('quant_data daily API allowlist: moneyflow, margin_detail, block_trade, stk_limit')
     groups, evidence = {}, []
-    specs = [(api, {'ts_code': code, 'trade_date': date}, 'trade_date')
-             for api in job.c['features']['training_daily_apis']]
-    specs += [(api, {'ts_code': code}, job.c['features']['event_date_fields'][api])
-              for api in job.c['features']['training_event_apis']]
-    for api, params, date_field in specs:
+    precision = job.c.get('output_precision', {})
+    for api in apis:
         job.check()
         try:
-            wrapped, path = api_request(job, api, params)
+            wrapped, path = api_request(job, api, {'ts_code': code, 'trade_date': date})
             rows = api_rows(wrapped)
             if len(rows) >= job.c['features']['max_rows_per_response']:
                 raise RuntimeError('possible truncated response; pagination required')
-            if any(row.get('ts_code') not in (None, code) for row in rows):
-                raise ValueError('feature response security mismatch: ' + api)
+            if any(r.get('ts_code') != code or r.get('trade_date') != date for r in rows):
+                raise ValueError('daily feature security/date mismatch: ' + api)
+            if api != 'block_trade' and len(rows) > 1:
+                raise ValueError('ambiguous daily feature: ' + api)
             evidence.append({'path': str(path), 'sha256': sha(path)})
-            def effective_date(row):
-                if date_field == 'ann_date':
-                    return max((str(row[k]) for k in ('ann_date', 'f_ann_date') if row.get(k)), default='')
-                return str(row.get(date_field) or '')
-            missing_dates = [r for r in rows if not effective_date(r)]
-            filtered = [r for r in rows if effective_date(r) and
-                        (effective_date(r) == date if date_field == 'trade_date' else effective_date(r) <= date)]
-            values = []
-            field_units = {}
-            status = 'available' if filtered else 'no_matching_records'
-            certified_units = api in ('moneyflow', 'margin_detail', 'top_list', 'top_inst',
-                                     'block_trade', 'stk_limit', 'dividend', 'stk_holdertrade')
-            safe = certified_units and date_field == 'trade_date'
-            for source_row in filtered:
-                row = {k: v for k, v in source_row.items() if k != 'ts_code'}
-                if api == 'stk_factor_pro':
-                    # Archive all vendor qfq/hfq fields but do not silently mix their
-                    # anchor/basis into our independently verified affine prices.
-                    row = {k: v for k, v in row.items() if k.endswith('_bfq')}
-                    field_units = {k: 'vendor_indicator_native; unadjusted_price_basis' for k in row}
-                    safe = False  # per-indicator formulas/units not yet certified
-                elif api == 'moneyflow':
-                    for field in row:
-                        if field.endswith('_vol'):
-                            field_units[field] = 'lot_100_shares'
-                        elif field.endswith('_amount'):
-                            field_units[field] = 'CNY_10000'
-                elif api == 'block_trade':
-                    if row.get('vol') is not None:
-                        row['vol'] = Decimal(str(row['vol'])) * 100
-                    field_units = {'vol': 'lot_100_shares', 'amount': 'CNY_10000', 'price': 'CNY'}
-                elif api == 'stk_limit':
-                    field_units = {'up_limit': 'CNY', 'down_limit': 'CNY'}
+            values, units = {}, {}
+            def put(field, value, unit, divisor=1):
+                if value is None:
+                    values[field] = None
+                else:
+                    places = (precision.get('percent', 4) if unit == 'percent' else
+                              precision.get('market_value', 4) if unit == 'CNY_100000000' else
+                              precision.get('amount', 8) if unit == 'CNY_10000' else
+                              precision.get('valuation', 4))
+                    with localcontext() as context:
+                        context.prec = job.c['precision']
+                        numeric = Decimal(str(value))
+                        if not numeric.is_finite():
+                            raise ValueError('nonfinite daily feature: ' + field)
+                        values[field] = (numeric / Decimal(divisor)).quantize(
+                            Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP)
+                units[field] = unit
+            if rows:
+                row = rows[0]
+                if api == 'moneyflow':
+                    for side in ('buy', 'sell'):
+                        for size in ('sm', 'md', 'lg', 'elg'):
+                            for suffix, unit in (('vol', 'lot_100_shares'), ('amount', 'CNY_10000')):
+                                field = side + '_' + size + '_' + suffix
+                                if field in row:
+                                    put(field, row[field], unit)
+                    for field, unit in (('net_mf_vol', 'lot_100_shares'), ('net_mf_amount', 'CNY_10000')):
+                        if field in row:
+                            put(field, row[field], unit)
                 elif api == 'margin_detail':
                     for field in ('rzye', 'rqye', 'rzmre', 'rzche', 'rzrqye'):
-                        if row.get(field) is not None:
-                            row[field] = Decimal(str(row[field])) / 100000000
-                        field_units[field] = 'CNY_100000000'
+                        if field in row:
+                            put(field, row[field], 'CNY_100000000', 100000000)
                     for field in ('rqyl', 'rqchl', 'rqmcl'):
-                        if row.get(field) is not None:
-                            row[field] = Decimal(str(row[field])) / 10000
-                        field_units[field] = 'shares_10000'
-                elif api == 'top_list':
-                    for field in ('amount', 'l_sell', 'l_buy', 'l_amount', 'net_amount'):
-                        if row.get(field) is not None:
-                            row[field] = Decimal(str(row[field])) / 10000
-                        field_units[field] = 'CNY_10000'
-                    if row.get('float_values') is not None:
-                        row['float_values'] = Decimal(str(row['float_values'])) / 100000000
-                    field_units.update({'float_values': 'CNY_100000000', 'close': 'CNY',
-                                        'pct_change': 'percent', 'turnover_rate': 'percent',
-                                        'net_rate': 'percent', 'amount_rate': 'percent'})
-                elif api == 'top_inst':
-                    field_units = {'buy': 'CNY_10000', 'sell': 'CNY_10000', 'net_buy': 'CNY_10000',
-                                   'buy_rate': 'percent', 'sell_rate': 'percent'}
-                elif api == 'dividend':
-                    field_units = {field: 'CNY_per_share' for field in ('cash_div', 'cash_div_tax')}
-                    field_units.update({field: 'shares_per_share' for field in ('stk_div', 'stk_bo_rate', 'stk_co_rate')})
-                elif api == 'stk_holdertrade':
-                    field_units = {field: 'shares_10000' for field in ('change_vol', 'after_share', 'total_share')}
-                    field_units.update({'change_ratio': 'percent', 'after_ratio': 'percent', 'avg_price': 'CNY'})
-                for field, value in list(row.items()):
-                    if not isinstance(value, (int, Decimal)) or isinstance(value, bool):
-                        continue
-                    unit = field_units.get(field)
-                    places = (4 if unit in ('percent', 'CNY_100000000') else
-                              8 if unit == 'CNY_10000' else
-                              6 if api == 'stk_factor_pro' else None)
-                    if places is not None:
-                        with localcontext() as context:
-                            context.prec = job.c['precision']
-                            row[field] = Decimal(value).quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP)
-                # Other interfaces are preserved offline, but must not be mistaken
-                # for unit-normalized, strict PIT-ready model inputs.
-                values.append(row)
-            groups[api] = {'status': 'blocked_missing_available_date' if missing_dates else status,
-                           'source': 'tushare.' + api, 'as_of_date': date,
-                           'available_at_policy': 'after_close_or_later_not_intraday' if date_field == 'trade_date' else 'announcement_date_no_intraday_timestamp',
-                           'date_field': date_field, 'rows': values,
-                           'field_units': field_units,
-                           'training_ready': safe and not missing_dates,
-                           'units_normalized': certified_units,
-                           'limitations': [] if safe else ['field_units_or_formula_not_fully_certified', 'no_strict_original_revision_history'],
-                           'cache_key': path.name, 'cache_sha256': sha(path),
-                           'raw_response_rows': len(rows), 'future_rows_excluded': len(rows)-len(filtered)-len(missing_dates)}
-            groups[api]['response_completeness'] = 'single_response_not_paginated_or_certified'
-            if not certified_units:
-                # Keep native-unit/revision-ambiguous data once in offline cache,
-                # rather than duplicating huge, unnormalized numbers in every i.
-                groups[api]['rows'] = []
-                groups[api]['candidate_rows_in_cache'] = len(values)
-                if api == 'stk_factor_pro':
-                    groups[api]['rows'] = values
-                    groups[api]['limitations'].append('vendor_bfq_technical_only_not_our_qfq_indicators')
+                        if field in row:
+                            put(field, row[field], 'shares_10000', 10000)
+                elif api == 'stk_limit':
+                    for field in ('up_limit', 'down_limit'):
+                        if field in row:
+                            put(field, row[field], 'CNY')
+                else:
+                    # No institution names or transaction lists in daily output.
+                    # Identical rows lack stable transaction identity; refuse to guess.
+                    if len({json_text(r) for r in rows}) != len(rows):
+                        raise ValueError('ambiguous duplicate block trades')
+                    values['record_count'] = len(rows)
+                    units['record_count'] = 'records'
+                    for field, unit, divisor in (('vol', 'lot_100_shares', Decimal('.01')),
+                                                 ('amount', 'CNY_10000', 1)):
+                        total = (sum((number(r[field]) for r in rows), Decimal(0))
+                                 if all(r.get(field) is not None for r in rows) else None)
+                        put('total_' + field, total, unit, divisor)
+            groups[api] = {'status': 'available' if rows else 'no_matching_records',
+                           'values': values, 'units': units}
         except RuntimeError as error:
-            groups[api] = {'status': 'request_failed', 'source': 'tushare.'+api,
-                           'training_ready': False, 'reason': str(error), 'as_of_date': date}
+            groups[api] = {'status': 'request_failed', 'values': {}, 'reason': str(error)}
     return groups, evidence
 
 
@@ -570,6 +532,7 @@ def legacy_transform_record(job, code, date, raw, factor, anchor, metadata, weig
                      'sector_list_scope': 'dated_SW_industry_only; historical concept/regional memberships unverified'})
     if 'training_features' in metadata:
         info['features'] = metadata['training_features']
+        info['features_schema_version'] = 2
     minutes = []
     previous = None
     with localcontext() as ctx:

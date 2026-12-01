@@ -1,5 +1,15 @@
 # issue #3 变更记录
 
+## 2026-12-01：每日结果与全量归档分离
+
+- 原因：历史分红、事件列表及缓存索引逐日重复，占空间且不能直接作为训练输入。
+- 修改minute_history/pipeline.py：每日数值白名单只接纳moneyflow、margin_detail、stk_limit及block_trade汇总；不再请求全历史事件/财务作为每日特征。未知字段不自动纳入；大宗完全重复行、代码/日期不符及单值多行拒绝；净资金流允许负值。
+- 配置：本地与example移除training_event_apis/event_date_fields，缩小training_daily_apis；金额/市值精度复用唯一TOML。没有移动、复制或删除已有依赖；本次不实施全量Tushare归档。
+- 契约：外层i/d/code/name、分钟11列、schema_version=3维持；i.features_schema_version=2，分组仅status/values/units，错误可附reason，不重复历史rows/缓存引用/技术候选。公告特征、龙虎榜聚合和技术指标待专项认证再加入。
+- 更新数据契约、运行手册、接口评估、执行计划、架构与CHANGELOG。后续独立归档优先复用dataset中已验证来源，不以供应商名称相同替代字段口径检查。
+- 实测：36项测试通过；000001.SZ五日样本禁止网络重建，合计442,940→131,790字节（减少70.25%），全部分钟数组及原有其他i值逐项一致。独立价格转换/回放与量额守恒通过；原10项供应商量额差异未解决，仍blocked_source_differences。
+- 复核报告：report_dir/compact_daily_features_verification.json；不重复保存旧行情。年度全量及全量归档均未启动。
+
 ## 2026-12-01：深度学习候选特征与离线依赖
 
 - 核对daily_basic18字段，15项非键/非重复收盘指标均映射，缺失/漏映射显式记录；PE/PB/量比等已存在，不重复塞原始副本。
