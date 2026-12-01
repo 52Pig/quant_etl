@@ -23,7 +23,7 @@
 
 ## 报告与样本
 
-从配置 output_root/YYYY-sample 查看唯一的 minutes.jsonl。manifest.json、acceptance.json、human_comparison.csv（首尾分钟）和daily_comparison.csv（日线全部OHLC/量额对照）都在 report_dir/YYYY-sample。
+从配置 output_root/YYYY-sample 查看唯一的 hs_quant_base_YYYYMMDD.json。manifest.json、acceptance.json、human_comparison.csv（首尾分钟）和daily_comparison.csv（日线全部OHLC/量额对照）都在 report_dir/YYYY-sample。
 从 report_dir 查看 inventory.json、anchor_gaps.csv、feature_coverage.json、feature_catalog.csv、unresolved_features.json、source_differences.json。
 
 本次额外只读探测报告 source_precision_evidence.json 和 independent_minute_comparison.json 是诊断证据；其诊断暂未封装为稳定CLI，不宣称可用单条任务命令重新生成。
@@ -42,7 +42,7 @@ build/run 有安全门槛：必须有样本自动通过、人工批准和特征�
 
 ## 本次修正与复核
 
-当前配置只选择000001.SZ/20250102，已恢复旧i/d容器和11列分钟顺序。四次现金分红合计1.207元，截图开高低收、涨幅和振幅均匹配；原量额仍有1股/5.375元源差异，自动验收如实返回1。
+当前配置选择000001.SZ的5个日期，已恢复旧i/d容器和11列分钟顺序。四次现金分红合计1.207元，截图开高低收、涨幅和振幅均匹配；原量额仍有1股/5.375元源差异，自动验收如实返回1。
 
 ```powershell
 .\.venv\Scripts\python.exe -m modules minute-history sample --year 2025 --refresh-sample --config config\quant_etl.toml
@@ -50,3 +50,7 @@ build/run 有安全门槛：必须有样本自动通过、人工批准和特征�
 ```
 
 未验证字段不伪造，未核实公司行为的证券阻止输出。只读校验报告可反复刷新，不复制第二份行情。
+
+## 当前可人工检查的5个文件
+
+结果目录 `2025-sample` 中为 hs_quant_base_20250102.json、hs_quant_base_20250611.json、hs_quant_base_20250612.json、hs_quant_base_20251014.json、hs_quant_base_20251015.json。每个文件内容是JSONL，每行一个证券日。旧minutes.jsonl已在验证所有权/哈希后由refresh迁移移除，不保留重复行情；报告仍在独立目录。

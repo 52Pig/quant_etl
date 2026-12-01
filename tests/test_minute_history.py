@@ -15,6 +15,27 @@ from modules.data_source.minute_history.pipeline import (
 
 
 class MinuteHistoryTests(unittest.TestCase):
+    def test_pasted_legacy_units_and_minute_turnover(self):
+        with tempfile.TemporaryDirectory() as directory:
+            job = self.job(Path(directory))
+            # Supplied legacy sample: 187 hands at 6.10 yuan = 114070 yuan.
+            raw = [['09:30', *map(Decimal, ['6.1','6.1','6.1','6.1','18700','114070'])]]
+            metadata = {'daily': {'values': {'pre_close': Decimal('6.1'), 'close': Decimal('6.1')}},
+                        'daily_basic': {'values': {'float_share': Decimal('31125'), 'turnover_rate': Decimal('.9674')}},
+                        'historical_name': {'name': '\u5b81\u6ce2\u8054\u5408', 'start_date': '20200101'}}
+            rec = legacy_transform_record(job, '600051.SH', '20240527', raw,
+                                          Decimal(1), Decimal(1), metadata, Decimal(1), Decimal(0))
+            self.assertEqual(set(rec), {'600051'})
+            stock = rec['600051']
+            self.assertEqual(stock['code'], '600051.SH')
+            self.assertEqual(stock['name'], '\u5b81\u6ce2\u8054\u5408')
+            self.assertIn('xt_bk', stock['i'])
+            row = stock['d'][0]
+            self.assertEqual(row[:7], ['20240527093000', *map(Decimal,['6.1','6.1','6.1','6.1','187','114070'])])
+            self.assertEqual(row[10].quantize(Decimal('.0001')), Decimal('.0060'))
+            self.assertEqual(stock['i']['turnover_pct'], Decimal('.9674'))
+            self.assertIsNone(stock['i']['industry_name'])
+
     def test_cash_dividend_chain_matches_user_screenshot(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -34,7 +55,7 @@ class MinuteHistoryTests(unittest.TestCase):
             raw = [['09:31', *map(Decimal, ['11.73', '11.77', '11.39', '11.43', '181959700', '2102923083.375'])]]
             result = legacy_transform_record(job, '000001.SZ', '20250102', raw, Decimal(1), Decimal(5),
                      {'daily': {'values': {'pre_close': Decimal('11.7'), 'close': Decimal('11.43')}}}, weight, offset)
-            info = result['000001.SZ']['i']
+            info = result['000001']['i']
             self.assertEqual([info[f].quantize(Decimal('.01')) for f in ['bar_open','bar_high','bar_low','bar_close']],
                              list(map(Decimal, ['10.52','10.56','10.18','10.22'])))
             self.assertEqual(info['daily_pct_chg'].quantize(Decimal('.01')), Decimal('-2.57'))
@@ -78,10 +99,11 @@ class MinuteHistoryTests(unittest.TestCase):
                 {'daily': {'values': {'pre_close': Decimal('11.7'), 'close': Decimal('11.43')}}},
                 Decimal(1), Decimal('-1.207'))
             parsed = json.loads(json_text(rec), parse_float=Decimal)
-            info = parsed['000001.SZ']['i']
-            minute = parsed['000001.SZ']['d'][0]
-            self.assertEqual(minute[5:7], rows[0][5:])
-            self.assertEqual(set(parsed['000001.SZ']), {'i', 'd', 'code', 'name'})
+            info = parsed['000001']['i']
+            minute = parsed['000001']['d'][0]
+            self.assertEqual(minute[5] * 100, rows[0][5])
+            self.assertEqual(minute[6], rows[0][6])
+            self.assertEqual(set(parsed['000001']), {'i', 'd', 'code', 'name'})
             self.assertEqual(len(minute), 11)
             self.assertEqual(minute[:5], ['20250102093100', Decimal('10.523'),
                             Decimal('10.553'), Decimal('10.563'), Decimal('10.513')])
@@ -96,7 +118,7 @@ class MinuteHistoryTests(unittest.TestCase):
                                          rows, Decimal(1), Decimal(1),
                                          {'daily': {'values': {'pre_close': 1, 'close': 1}}},
                                          Decimal(1), Decimal(0))
-            self.assertIsNone(rec['000001.SZ']['i']['vwap'])
+            self.assertIsNone(rec['000001']['i']['vwap'])
 
     def test_bad_numeric_values_rejected(self):
         for text in ('NaN', 'Infinity', '-1'):
@@ -186,7 +208,7 @@ class MinuteHistoryTests(unittest.TestCase):
             with patch('modules.data_source.minute_history.pipeline.api_request',
                        return_value=(wrapped, dependency)):
                 self.assertEqual(validate_sample(job, 2025)['status'], 'automatic_sample_pass')
-            data = job.paths['output_root'] / '2025-sample/minutes.jsonl'
+            data = job.paths['output_root'] / '2025-sample/hs_quant_base_20250102.json'
             data.write_text(data.read_text(encoding='utf-8') + ' ', encoding='utf-8')
             with self.assertRaises(ValueError):
                 validate_sample(job, 2025)

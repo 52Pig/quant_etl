@@ -67,7 +67,7 @@ sample_daily_apis = ["daily", "daily_basic"]
 
 [[tasks.minute_history.samples]]
 code = "000001.SZ"
-dates = ["20250102"]
+dates = ["20250102", "20250611", "20250612", "20251014", "20251015"]
 
 [[tasks.minute_history.features.probes]]
 api = "daily"

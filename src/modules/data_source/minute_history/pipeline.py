@@ -23,273 +23,6 @@ except ModuleNotFoundError:
     import tomli as tomllib
 
 FIELDS = ('open', 'high', 'low', 'close', 'vol', 'amount')
-LEGACY_INFO_FIELDS = (
-    "adjustment_basis",
-    "adjustment_basis_uses_future_actions",
-    "adjustment_offset",
-    "adjustment_weight",
-    "adx_14",
-    "adx_14_available",
-    "afternoon_amount_share_pct",
-    "afternoon_return_pct",
-    "afternoon_volume_share_pct",
-    "amihud_illiquidity_20d_per_1e8_cny",
-    "amount_to_circ_mv_pct",
-    "amount_vs_avg120",
-    "amount_vs_avg20",
-    "amount_vs_avg5",
-    "amount_vs_avg60",
-    "amplitude_pct",
-    "atr_14",
-    "atr_14_pct",
-    "bar_close",
-    "bar_high",
-    "bar_low",
-    "bar_open",
-    "best_return_20d_pct",
-    "bollinger_20_available",
-    "bollinger_lower_20",
-    "bollinger_middle_20",
-    "bollinger_position_20",
-    "bollinger_upper_20",
-    "bollinger_width_20_pct",
-    "book_to_price_pct",
-    "cci_20",
-    "cci_20_available",
-    "circ_mv",
-    "close_position_pct",
-    "close_vs_ema120_pct",
-    "close_vs_ema12_pct",
-    "close_vs_ema26_pct",
-    "close_vs_ema50_pct",
-    "close_vs_ma10_pct",
-    "close_vs_ma120_pct",
-    "close_vs_ma20_pct",
-    "close_vs_ma250_pct",
-    "close_vs_ma5_pct",
-    "close_vs_ma60_pct",
-    "cmf_20",
-    "cmf_20_available",
-    "cross_section_available",
-    "csrc_industry_level1",
-    "csrc_industry_level2",
-    "daily_amount",
-    "daily_basic_available",
-    "daily_change",
-    "daily_close",
-    "daily_pct_chg",
-    "daily_volume",
-    "distance_to_120d_high_pct",
-    "distance_to_120d_low_pct",
-    "distance_to_20d_high_pct",
-    "distance_to_20d_low_pct",
-    "distance_to_250d_high_pct",
-    "distance_to_250d_low_pct",
-    "distance_to_60d_high_pct",
-    "distance_to_60d_low_pct",
-    "dividend_yield_pct",
-    "dividend_yield_ttm_pct",
-    "dmi_14_available",
-    "donchian_20_available",
-    "donchian_lower_20",
-    "donchian_position_20",
-    "donchian_upper_20",
-    "down_minute_count",
-    "down_streak_days",
-    "down_volume_share_pct",
-    "downside_volatility_20d_pct",
-    "drawdown_120d_pct",
-    "drawdown_20d_pct",
-    "drawdown_250d_pct",
-    "drawdown_60d_pct",
-    "earnings_yield_ttm_pct",
-    "ema12_vs_ema26_pct",
-    "ema_12",
-    "ema_120",
-    "ema_26",
-    "ema_50",
-    "exchange",
-    "expected_minute_count",
-    "feature_cutoff",
-    "feature_frequency",
-    "first_15m_return_pct",
-    "first_30m_return_pct",
-    "first_5m_return_pct",
-    "first_60m_return_pct",
-    "first_timestamp",
-    "flat_minute_count",
-    "float_share",
-    "free_share",
-    "front_adjusted",
-    "gap_pct",
-    "has_circ_mv",
-    "has_pb_mrq",
-    "has_pe_ttm",
-    "has_ps_ttm",
-    "has_trade",
-    "history_days",
-    "industry_as_of_date",
-    "industry_level1",
-    "industry_level2",
-    "industry_level3",
-    "industry_name",
-    "industry_source",
-    "intraday_downside_volatility_pct",
-    "intraday_efficiency_ratio",
-    "intraday_features_available",
-    "intraday_high_time_minute",
-    "intraday_low_time_minute",
-    "intraday_max_drawdown_pct",
-    "intraday_max_runup_pct",
-    "intraday_realized_volatility_pct",
-    "intraday_return_pct",
-    "intraday_upside_volatility_pct",
-    "is_calendar_month_end",
-    "is_calendar_quarter_end",
-    "is_calendar_year_end",
-    "is_suspended",
-    "last_15m_return_pct",
-    "last_30m_return_pct",
-    "last_5m_return_pct",
-    "last_60m_return_pct",
-    "last_timestamp",
-    "log_circ_mv",
-    "log_daily_amount",
-    "log_daily_volume",
-    "log_total_mv",
-    "lunch_gap_pct",
-    "ma20_slope_5d_pct",
-    "ma60_slope_20d_pct",
-    "ma_10",
-    "ma_120",
-    "ma_20",
-    "ma_250",
-    "ma_5",
-    "ma_60",
-    "macd",
-    "macd_histogram",
-    "macd_signal",
-    "market",
-    "market_advance_ratio_pct",
-    "market_amount_rank_available",
-    "market_amount_rank_pct",
-    "market_decline_ratio_pct",
-    "market_mean_return_pct",
-    "market_median_return_pct",
-    "market_return_rank_available",
-    "market_return_rank_pct",
-    "market_turnover_rank_available",
-    "market_turnover_rank_pct",
-    "market_universe_count",
-    "mean_negative_return_20d_pct",
-    "mean_positive_return_20d_pct",
-    "metadata_as_of_date",
-    "metadata_source",
-    "mfi_14",
-    "mfi_14_available",
-    "minus_di_14",
-    "minute_completeness_pct",
-    "minute_count",
-    "missing_minute_count",
-    "morning_amount_share_pct",
-    "morning_return_pct",
-    "morning_volume_share_pct",
-    "name",
-    "name_as_of_date",
-    "name_source",
-    "negative_day_ratio_20d_pct",
-    "nonzero_trade_ratio_pct",
-    "obv_imbalance_20d_pct",
-    "ohlc_valid",
-    "pb_mrq",
-    "pe",
-    "pe_ttm",
-    "plus_di_14",
-    "positive_day_ratio_20d_pct",
-    "pre_close",
-    "ps",
-    "ps_ttm",
-    "return_10d_available",
-    "return_10d_pct",
-    "return_120d_available",
-    "return_120d_pct",
-    "return_20d_available",
-    "return_20d_pct",
-    "return_250d_available",
-    "return_250d_pct",
-    "return_2d_available",
-    "return_2d_pct",
-    "return_3d_available",
-    "return_3d_pct",
-    "return_5d_available",
-    "return_5d_pct",
-    "return_60d_available",
-    "return_60d_pct",
-    "return_excess_kurtosis_20d",
-    "return_skewness_20d",
-    "rolling_10d_available",
-    "rolling_120d_available",
-    "rolling_14d_available",
-    "rolling_20_stats_available",
-    "rolling_20d_available",
-    "rolling_250d_available",
-    "rolling_5d_available",
-    "rolling_60d_available",
-    "rolling_max_drawdown_120d_pct",
-    "rolling_max_drawdown_20d_pct",
-    "rolling_max_drawdown_250d_pct",
-    "rolling_max_drawdown_60d_pct",
-    "rsi_14",
-    "rsi_14_available",
-    "sales_yield_ttm_pct",
-    "schema_version",
-    "sector_count",
-    "sector_list",
-    "sector_list_as_of_date",
-    "sector_list_source",
-    "sector_mean_return_pct",
-    "sector_return_rank_available",
-    "sector_return_rank_pct",
-    "sector_return_vs_market_pct",
-    "sector_universe_count",
-    "signed_volume_imbalance_pct",
-    "stoch_14_available",
-    "stoch_d_14",
-    "stoch_j_14",
-    "stoch_k_14",
-    "top5_minute_amount_share_pct",
-    "total_mv",
-    "total_share",
-    "trade_date",
-    "trade_day_of_month",
-    "trade_day_of_year",
-    "trade_month",
-    "trade_quarter",
-    "trade_weekday",
-    "trade_year",
-    "turnover_free_pct",
-    "turnover_pct",
-    "turnover_vs_avg20",
-    "turnover_vs_avg5",
-    "up_minute_count",
-    "up_streak_days",
-    "up_volume_share_pct",
-    "volatility_120d_pct",
-    "volatility_20d_pct",
-    "volatility_250d_pct",
-    "volatility_5d_pct",
-    "volatility_60d_pct",
-    "volume_ratio",
-    "volume_vs_avg120",
-    "volume_vs_avg20",
-    "volume_vs_avg5",
-    "volume_vs_avg60",
-    "vwap",
-    "vwap_deviation_pct",
-    "williams_r_14",
-    "worst_return_20d_pct",
-    "zero_volume_minute_count",
-)
 CODE = re.compile(r'^[0-9]{6}\.(SH|SZ|BJ)$')
 
 
@@ -580,6 +313,14 @@ def daily_metadata(job, code, date):
         result[api] = {'source': 'tushare.' + api, 'as_of_date': date,
                        'availability': 'end_of_day_retrospective', 'values': rows[0]}
         evidence.append({'path': str(path), 'sha256': sha(path)})
+    wrapped, path = api_request(job, 'namechange', {'ts_code': code})
+    names = [row for row in api_rows(wrapped)
+             if row.get('ts_code') == code and row.get('start_date') and row['start_date'] <= date
+             and (not row.get('end_date') or row['end_date'] >= date)]
+    if len(names) > 1:
+        raise ValueError('overlapping historical security names')
+    result['historical_name'] = names[0] if names else None
+    evidence.append({'path': str(path), 'sha256': sha(path)})
     return result, evidence
 
 
@@ -653,12 +394,13 @@ def legacy_record(job, code, date, raw, factor, anchor, metadata):
 
 def legacy_transform_record(job, code, date, raw, factor, anchor, metadata, weight, offset):
     """The original {code: {i,d,code,name}} contract; d has the original 11 columns."""
-    info = {name: (False if name.endswith('_available') or name.startswith('has_') else None)
-            for name in LEGACY_INFO_FIELDS}
+    info = {'name': '', 'industry_name': None, 'total_mv': None, 'circ_mv': None,
+            'xt_bk': [], 'pe_ttm': None, 'pb_mrq': None, 'schema_version': 2,
+            'metadata_source': 'tushare.daily_basic', 'turnover_pct': None}
     market = code.rsplit('.', 1)[1]
     info.update({'name': '', 'trade_date': date, 'exchange': {'SH': 'SSE', 'SZ': 'SZSE', 'BJ': 'BSE'}[market], 'market': market,
                  'feature_frequency': 'daily', 'feature_cutoff': 'after_close',
-                 'schema_version': 7, 'front_adjusted': True,
+                 'schema_version': 2, 'front_adjusted': True,
                  'adjustment_basis': 'company_action_affine',
                  'adjustment_basis_uses_future_actions': True,
                  'adjustment_weight': weight, 'adjustment_offset': offset,
@@ -666,18 +408,27 @@ def legacy_transform_record(job, code, date, raw, factor, anchor, metadata, weig
                  'sector_list': [], 'metadata_source': 'tushare.daily_basic',
                  'daily_basic_available': 'daily_basic' in metadata,
                  'metadata_as_of_date': date, 'name_as_of_date': '', 'industry_as_of_date': '',
-                 'name_source': '', 'industry_source': '', 'industry_name': '',
+                 'name_source': '', 'industry_source': '', 'industry_name': None,
                  'sector_list_as_of_date': '', 'sector_list_source': ''})
+    historical_name = metadata.get('historical_name')
+    if historical_name:
+        info.update({'name': historical_name['name'], 'name_as_of_date': historical_name['start_date'],
+                     'name_source': 'tushare.namechange'})
     minutes = []
     previous = None
     with localcontext() as ctx:
         ctx.prec = job.c['precision']
+        basic = metadata.get('daily_basic', {}).get('values', {})
+        float_shares = Decimal(str(basic['float_share'])) * 10000 if basic.get('float_share') is not None else None
+        if float_shares is not None and float_shares <= 0:
+            raise ValueError('invalid dated circulating shares')
         for row in raw:
             o, h, low, close = (x * weight + offset for x in row[1:5])
             delta = close - previous if previous is not None else Decimal(0)
             pct = delta / abs(previous) * 100 if previous else Decimal(0)
+            minute_turnover = row[5] / float_shares * 100 if float_shares else None
             minutes.append([date + row[0].replace(':', '') + '00', o, close, h, low,
-                            row[5], row[6], abs(h-low), pct, delta, Decimal(0)])
+                            row[5] / 100, row[6], abs(h-low), pct, delta, minute_turnover])
             previous = close
         vol = sum((r[5] for r in raw), Decimal(0))
         amount = sum((r[6] for r in raw), Decimal(0))
@@ -690,7 +441,6 @@ def legacy_transform_record(job, code, date, raw, factor, anchor, metadata, weig
                      'amplitude_pct': (max(r[3] for r in minutes)-min(r[4] for r in minutes)) / abs(preclose) * 100 if preclose else None,
                      'vwap': (amount / vol) * weight + offset if vol else None,
                      'turnover_source': 'dated_daily_basic' if 'daily_basic' in metadata else 'unavailable'})
-        basic = metadata.get('daily_basic', {}).get('values', {})
         mapping = {'turnover_pct': 'turnover_rate', 'turnover_free_pct': 'turnover_rate_f',
                    'volume_ratio': 'volume_ratio', 'pe': 'pe', 'pe_ttm': 'pe_ttm',
                    'pb_mrq': 'pb', 'ps': 'ps', 'ps_ttm': 'ps_ttm',
@@ -700,7 +450,7 @@ def legacy_transform_record(job, code, date, raw, factor, anchor, metadata, weig
         for field in ('total_mv', 'circ_mv', 'total_share', 'float_share', 'free_share'):
             info[field] = Decimal(str(basic[field])) * 10000 if basic.get(field) is not None else None
         info['daily_close'] = daily['close']
-    return {code: {'i': info, 'd': minutes, 'code': code, 'name': info['name']}}
+    return {code.split('.')[0]: {'i': info, 'd': minutes, 'code': code, 'name': info['name']}}
 
 
 def budget(job):
@@ -722,7 +472,7 @@ def budget(job):
                         count += 1
     if not count or not source_bytes:
         raise ValueError('budget sample has no source rows')
-    output_bytes = (target / 'minutes.jsonl').stat().st_size
+    output_bytes = sum(p.stat().st_size for p in target.glob('hs_quant_base_*.json'))
     with localcontext() as ctx:
         ctx.prec = 28
         expansion = Decimal(output_bytes) / source_bytes
@@ -757,7 +507,10 @@ def sample(job, year, refresh=False):
         if not old_path.is_file():
             old_path = job.reports / (str(year) + '-sample') / 'manifest.json'
         old = json.loads(old_path.read_text(encoding='utf-8'))
-        if sha(target / 'minutes.jsonl') != old['output_sha256'] or old['source'] != str(job.archive(year)):
+        hashes = old.get('outputs', {'minutes.jsonl': old.get('output_sha256')})
+        if (old['source'] != str(job.archive(year)) or
+                any(sha(target / name) != digest for name, digest in hashes.items()) or
+                {p.name for p in target.iterdir()} != set(hashes)):
             raise ValueError('cannot refresh unrecognized or modified sample')
     stage = target.with_name(target.name + '.staging-' + str(os.getpid()))
     if stage.exists():
@@ -770,7 +523,7 @@ def sample(job, year, refresh=False):
     evidence = {}
     stage.mkdir(parents=True)
     try:
-        with zipfile.ZipFile(job.archive(year)) as archive, (stage / 'minutes.jsonl').open('w', encoding='utf-8', newline='\n') as output:
+        with zipfile.ZipFile(job.archive(year)) as archive:
             for code, member in members(archive):
                 if code not in {s for s, _ in requested}:
                     continue
@@ -788,7 +541,8 @@ def sample(job, year, refresh=False):
                         evidence[item['path']] = item
                     record, action_evidence = legacy_record(job, code, date, raw, factors[date], anchors[code], metadata)
                     evidence[action_evidence['path']] = {'path': action_evidence['path'], 'sha256': action_evidence['sha256']}
-                    output.write(json_text(record) + '\n')
+                    with (stage / ('hs_quant_base_' + date + '.json')).open('a', encoding='utf-8', newline='\n') as output:
+                        output.write(json_text(record) + '\n')
                     found.add((code, date))
                 print('Sampled and CRC-checked ' + code, flush=True)
         if found != requested:
@@ -798,14 +552,19 @@ def sample(job, year, refresh=False):
              'source_sha256': sha(job.archive(year)), 'anchor_sha256': sha(job.paths['anchor_file']),
              'factor_files': [{'code': code, 'sha256': sha(job.paths['factor_dir'] / (code + '.csv'))}
                               for code in sorted({c for c, _ in found})],
-             'dependencies': list(evidence.values()), 'output_sha256': sha(stage / 'minutes.jsonl'),
+             'dependencies': list(evidence.values()),
+             'outputs': {p.name: sha(p) for p in sorted(stage.glob('hs_quant_base_*.json'))},
              'precision': job.c['precision'], 'raw_price_tolerance': job.c['raw_price_tolerance'],
-             'adjustment_method': 'implemented_cash_stock_actions_affine', 'format': 'legacy_i_d_schema7',
+             'adjustment_method': 'implemented_cash_stock_actions_affine', 'format': 'legacy_i_d_11cols_volume_hands',
              'sample_only': True, 'manual_approval': False})
         if target.exists():
             # Refresh only our hash-verified sample, one data file; diagnostics live elsewhere.
-            for name in ('minutes.jsonl', 'manifest.json'):
-                os.replace(stage / name, target / name)
+            for path in sorted(stage.iterdir()):
+                os.replace(path, target / path.name)
+            new_names = {'hs_quant_base_' + d + '.json' for _, d in found}
+            for name in hashes:
+                if name not in new_names:
+                    (target / name).unlink()
             stage.rmdir()
         else:
             os.replace(stage, target)
@@ -821,10 +580,12 @@ def sample(job, year, refresh=False):
             source_total = sum(info.file_size for _, info in members(sizing_archive))
         # Use actual selected source rows, not compressed ZIP bytes, for size expansion.
         sample_minutes = 0
-        with (target / 'minutes.jsonl').open(encoding='utf-8') as result_file:
-            for line in result_file:
-                sample_minutes += len(next(iter(json.loads(line).values()))['d'])
-        bytes_per_minute = Decimal((target / 'minutes.jsonl').stat().st_size) / sample_minutes
+        data_files = sorted(target.glob('hs_quant_base_*.json'))
+        for data_path in data_files:
+            with data_path.open(encoding='utf-8') as result_file:
+                for line in result_file:
+                    sample_minutes += len(next(iter(json.loads(line).values()))['d'])
+        bytes_per_minute = Decimal(sum(p.stat().st_size for p in data_files)) / sample_minutes
         save(job.reports / 'disk_budget.json', {'sample_year': year, 'sample_days': rows_count,
              'sample_minutes': sample_minutes, 'output_bytes_per_minute': bytes_per_minute,
              'source_year_uncompressed_bytes': source_total,
@@ -851,26 +612,36 @@ def validate_sample(job, year):
     for item in manifest['factor_files']:
         if sha(job.paths['factor_dir'] / (item['code'] + '.csv')) != item['sha256']:
             raise ValueError('historical factor changed')
-    if sha(target / 'minutes.jsonl') != manifest['output_sha256']:
-        raise ValueError('output hash mismatch')
-    with (target / 'minutes.jsonl').open(encoding='utf-8') as source:
-        output = {}
-        for line in source:
-            wrapped = json.loads(line, parse_float=Decimal, parse_int=Decimal)
-            if len(wrapped) != 1:
-                raise ValueError('legacy JSONL line must have exactly one security key')
-            code, data = next(iter(wrapped.items()))
-            info = data['i']
-            record = {'code': code, 'trade_date': info['trade_date'],
-                      'adjustment': {'ratio': info['adjustment_weight'], 'offset': info['adjustment_offset']},
-                      'minutes': [[r[0][8:10]+':'+r[0][10:12], r[1], r[3], r[4], r[2], r[5], r[6]] for r in data['d']],
-                      'daily': {'volume_shares': info['daily_volume'], 'amount_yuan': info['daily_amount']}}
-            cached, _ = api_request(job, 'daily', {'ts_code': code, 'trade_date': info['trade_date']})
-            record['metadata'] = {'daily': {'values': api_rows(cached)[0]}}
-            key = (record['code'], record['trade_date'])
-            if key in output:
-                raise ValueError('duplicate output security day')
-            output[key] = record
+    paths = sorted(target.glob('hs_quant_base_*.json'))
+    if {p.name for p in paths} != set(manifest['outputs']):
+        raise ValueError('output daily file coverage mismatch')
+    output = {}
+    for path in paths:
+        if sha(path) != manifest['outputs'][path.name]:
+            raise ValueError('output hash mismatch')
+        with path.open(encoding='utf-8') as source:
+            for line in source:
+                wrapped = json.loads(line, parse_float=Decimal, parse_int=Decimal)
+                if len(wrapped) != 1:
+                    raise ValueError('legacy JSONL line must have exactly one security key')
+                symbol, data = next(iter(wrapped.items()))
+                code = data['code']
+                info = data['i']
+                if symbol != code.split('.')[0] or path.name != 'hs_quant_base_' + info['trade_date'] + '.json':
+                    raise ValueError('legacy symbol/date/file mismatch')
+                if any(len(row) != 11 for row in data['d']):
+                    raise ValueError('legacy minute row width mismatch')
+                record = {'code': code, 'trade_date': info['trade_date'],
+                          'adjustment': {'ratio': info['adjustment_weight'], 'offset': info['adjustment_offset']},
+                          'minutes': [[r[0][8:10]+':'+r[0][10:12], r[1], r[3], r[4], r[2], r[5] * 100, r[6]] for r in data['d']],
+                          'daily': {'volume_shares': info['daily_volume'], 'amount_yuan': info['daily_amount']},
+                          'minute_turnover': [row[10] for row in data['d']]}
+                cached, _ = api_request(job, 'daily', {'ts_code': code, 'trade_date': info['trade_date']})
+                record['metadata'] = {'daily': {'values': api_rows(cached)[0]}}
+                key = (record['code'], record['trade_date'])
+                if key in output:
+                    raise ValueError('duplicate output security day')
+                output[key] = record
     expected = {(c, d) for c, d in manifest['samples']}
     if set(output) != expected:
         raise ValueError('output sample coverage differs from manifest')
@@ -910,6 +681,10 @@ def validate_sample(job, year):
                     if event.get('div_proc') == '\u5b9e\u65bd' and event.get('ex_date') and date < event['ex_date'] <= job.c['anchor_date']:
                         actions[event['ex_date']] = (Decimal(str(event.get('cash_div_tax') or 0)), Decimal(str(event.get('stk_div') or 0)))
                 max_replay = Decimal(0)
+                daily_basic_cache, _ = api_request(job, 'daily_basic', {'ts_code': code, 'trade_date': date})
+                basic_rows = api_rows(daily_basic_cache)
+                float_shares = (Decimal(str(basic_rows[0]['float_share'])) * 10000
+                                if basic_rows and basic_rows[0].get('float_share') is not None else None)
                 for index, (src, dst) in enumerate(zip(rows, rec['minutes'])):
                     if src['trade_time'][11:16] != dst[0]:
                         raise ValueError('minute timestamp differs')
@@ -926,6 +701,13 @@ def validate_sample(job, year):
                         largest_replay_error = max(largest_replay_error, replay_error)
                     if dst[5] != Decimal(src['vol']) or dst[6] != Decimal(src['amount']):
                         raise ValueError('raw volume/amount changed')
+                    expected_turnover = Decimal(src['vol']) / float_shares * 100 if float_shares else None
+                    actual_turnover = rec['minute_turnover'][index]
+                    if expected_turnover is None:
+                        if actual_turnover is not None:
+                            raise ValueError('unjustified minute turnover')
+                    elif actual_turnover is None or abs(actual_turnover - expected_turnover) > Decimal(job.c['raw_price_tolerance']):
+                        raise ValueError('minute turnover differs from dated float shares')
                     minutes += 1
                     if index in (0, len(rows)-1):
                         comparisons.append({'code': code, 'date': date, 'time': dst[0],
