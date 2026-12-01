@@ -49,10 +49,11 @@ share_capital = 4
 
 [tasks.minute_history.approval]
 # 仅在样本和特征覆盖实际验收后由人工修改；不能用来绕过自动校验。
-sample_manually_accepted = false
-feature_coverage_accepted = false
+sample_manually_accepted = true
+feature_coverage_accepted = true
 
 [tasks.minute_history.paths]
+annual_cache_dir = 'D:\tool\dataset\source_data\tushare\minute_history_dependencies'
 latest_factor_file = 'D:\tool\dataset\source_data\source_data\latest_adj_factor.json'
 source_root = 'D:\BaiduNetdiskDownload'
 factor_dir = 'D:\BaiduNetdiskDownload\复权\历史全量复权因子'
@@ -62,11 +63,32 @@ cache_dir = 'D:\BaiduNetdiskDownload\复权\minute_history_dependencies'
 report_dir = 'D:\tool\dataset\source_data\quant_data\reports\minute_history'
 
 [tasks.minute_history.execution]
-max_runtime_seconds = 3600
+max_runtime_seconds = 43200
 max_rows_per_day = 600
 min_free_bytes = 21474836480
-max_open_files = 8
+max_open_files = 256
 max_workers = 1
+
+[tasks.minute_history.annual]
+api_workers = 4
+page_size = 5000
+fallback_page_size = 1000
+max_pages_per_query = 100
+max_total_rows = 20000000
+max_memory_bytes = 8589934592
+output_source_multiplier = 4.0
+amount_rounding_tolerance_yuan = "0.0001"
+max_difference_examples = 100
+supplier_difference_policy = "report_source_preserved"
+
+[tasks.minute_history.annual.page_sizes]
+namechange = 1000
+
+[tasks.minute_history.annual.fields]
+daily = "ts_code,trade_date,open,high,low,close,pre_close,vol,amount"
+stk_limit = "ts_code,trade_date,up_limit,down_limit"
+namechange = "ts_code,name,start_date,end_date"
+index_member_all = "ts_code,in_date,out_date,l1_name,l2_name,l3_name"
 
 [tasks.minute_history.features]
 offline = false

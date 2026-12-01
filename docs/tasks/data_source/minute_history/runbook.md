@@ -1,67 +1,52 @@
-# 分钟数据预检与2025样本运行手册
+# 历史分钟数据运行手册
 
-## 训练特征缓存与离线运行
+## 配置与执行
 
-output_precision统一配置全部8类数值的小数位上限；整数/短小数不补零。默认价格/复权参数28位、手数18位、万元金额8位、股本/百分比/估值/亿元市值4位。降低价格精度前须通过反算容差和独立量额守恒；失败不得跳过。decimal_precision_verification.json记录本次全字段扫描结果。
+先按README安装requirements。所有路径、截止日、超时、分页、并发及精度统一在本地config/quant_etl.toml；credentials仅本地保留，远端example不含凭据。按用户授权，当前本地配置批准2025运行；示例配置的批准字段不代表任意运行者已完成验收。
 
-tasks.minute_history.features.enrich_training_samples=true开启紧凑日级分组；training_daily_apis仅允许moneyflow、margin_detail、block_trade、stk_limit。已移除training_event_apis/event_date_fields；分钟任务不请求事件/财务全历史作为每日特征。features探测命令仅用于显式接口评估，不是sample必经步骤。
-
-i.features_schema_version=2，检查status/values/units；没有历史rows、缓存索引或training_ready保证。龙虎榜、技术指标及公告/财务明细暂不注入，原因及准入要求见data-contracts.md。结果feature_cutoff=after_close，必须处理实际披露延迟。
-
-先执行prepare-factors生成latest_factor_file及旁边manifest。成功日级依赖按请求键gzip缓存，manifest记录哈希。offline=true禁止网络；缺缓存返回失败状态。复权只使用历史adj/最新映射，不请求dividend；已有缓存不删除。全量Tushare归档为后续独立任务，本次不执行。
-
-先按项目 README 安装 requirements；所有参数在唯一 TOML 的 tasks.minute_history，token/服务地址在本地 credentials。默认不批准年度全量。
-
-## 当前可运行步骤
-
-在仓库根目录执行，每步检查退出码：
-
-```powershell
-.\.venv\Scripts\python.exe -m modules minute-history inventory --config config\quant_etl.toml
-.\.venv\Scripts\python.exe -m modules minute-history features --config config\quant_etl.toml
-.\.venv\Scripts\python.exe -m modules minute-history sample --year 2025 --config config\quant_etl.toml
-.\.venv\Scripts\python.exe -m modules minute-history validate --year 2025 --config config\quant_etl.toml
-.\.venv\Scripts\python.exe -m modules minute-history budget --config config\quant_etl.toml
-```
-
-- inventory 因缺锚点返回1是实际阻塞，不能据此进入年度全量；报告仍保留。
-- features 是配置的有限接口探测。接口失败记录在报告；退出0表示探测过程完成，不是所有历史特征获取成功。
-- sample 流式读取所选证券完整 ZIP 成员以核查 CRC/排序，只写所选日期；输出 YYYY-sample，通常拒绝覆盖。显式 --refresh-sample 仅替换由本任务生成且哈希仍匹配的样本，单次替换数据文件，诊断另放报告目录。
-- validate 是只读行情核验并写小型验收报告；量额源差异状态返回1，价格计算正确不代表整体验收通过。当前按daily_adj/latest_adj乘价格，不使用现金平移，也不宣称与其他客户端复权口径一致。
-- budget 按已生成样本的真实源/输出字节比外推各年，加配置的安全系数与剩余空间保留量；它是保守预估，不是严格上界，容量不足返回1。改变输出格式、字段或精度后必须重新评估。
-- 依赖缓存请求键不含秘密；成功响应压缩存储一次，失败不当空响应缓存。offline=true 时缺缓存立即失败，不请求网络。
-
-## 报告与样本
-
-从配置 output_root/YYYY-sample 查看唯一的 hs_quant_base_YYYYMMDD.json。manifest.json、acceptance.json、human_comparison.csv（首尾分钟）和daily_comparison.csv（日线全部OHLC/量额对照）都在 report_dir/YYYY-sample。
-从 report_dir 查看 inventory.json、anchor_gaps.csv、feature_coverage.json、feature_catalog.csv、unresolved_features.json、source_differences.json。
-
-本次额外只读探测报告 source_precision_evidence.json 和 independent_minute_comparison.json 是诊断证据；其诊断暂未封装为稳定CLI，不宣称可用单条任务命令重新生成。
-
-## 明确未就绪的部分
-
-build/run 有安全门槛：必须有样本自动通过、人工批准和特征清单批准。即使人为修改批准配置，当前年度批量特征缓存及年度独立验收尚未认证，命令仍拒绝创建年度产物。不能以更改开关绕过未实现的生产保障。
-
-完整实施顺序见 [执行计划](plans/issue-3-build-minute-history.md)。仍需解决锚点/代码迁移、源量额精度差异、全历史字段语义/PIT、预算及年度构建/验收，方可2025→2000执行。现有正式因子和分钟 ZIP 不做修改。
-
-## 资源与失败
-
-当前一个worker、最多4个同时使用的文件槽；配置允许槽数须不低于4。每任务协作式时间上限，API单请求超时与有限退避；运行者另用父进程硬超时监督并确认归属后终止进程树。
-
-不全量解压ZIP，不另存原始OHLC，不复制已存在样本。失败清理本次 staging，不清理用户原有输出。参数/输入变化后不可直接拿旧报告宣称新结果已验收。
-
-## 本次修正与复核
-
-当前配置选择000001.SZ的5个日期，保留旧i/d容器和11列分钟顺序，价格改用因子比值。20250102收盘约10.280659，旧现金平移版10.223已被替代；量额源差异仍保留，自动验收如实返回1。
+在项目根目录执行，每步检查真实退出码：
 
 ```powershell
 .\.venv\Scripts\python.exe -m modules minute-history prepare-factors --config config\quant_etl.toml
-.\.venv\Scripts\python.exe -m modules minute-history sample --year 2025 --refresh-sample --config config\quant_etl.toml
-.\.venv\Scripts\python.exe -m modules minute-history validate --year 2025 --config config\quant_etl.toml
+.\.venv\Scripts\python.exe -u -m modules minute-history build --year 2025 --config config\quant_etl.toml --supervise
+.\.venv\Scripts\python.exe -m modules minute-history validate-year --year 2025 --config config\quant_etl.toml
 ```
 
-未验证字段不伪造，未核实公司行为的证券阻止输出。只读校验报告可反复刷新，不复制第二份行情。
+prepare-factors先生成latest_factor_file及来源manifest：快照优先，缺代码采用同代码截止日以前的历史末条，记录真实日期/来源。build直接批量准备指标并解析，已经不是占位入口。prepare-year可单独预取同一缓存；不必先运行，build自动复用成功缓存。
 
-## 当前可人工检查的5个文件
+## 年度数据流与资源
 
-结果目录 `2025-sample` 中为 hs_quant_base_20250102.json、hs_quant_base_20250611.json、hs_quant_base_20250612.json、hs_quant_base_20251014.json、hs_quant_base_20251015.json。每个文件内容是JSONL，每行一个证券日。旧minutes.jsonl已在验证所有权/哈希后由refresh迁移移除，不保留重复行情；报告仍在独立目录。
+1. 验证最新映射、全部源股票因子文件、样例算术证据和磁盘预算。2025 ZIP含5,748只股票，不依据Tushare当前股票名单过滤历史股票。
+2. 从trade_cal取得年度日历。按交易日批量分页daily/daily_basic/moneyflow/margin_detail/block_trade/stk_limit，并一次性分页namechange及当前/历史申万成员；避免按百万证券日发请求。
+3. annual_cache_dir保存必要原始响应（dataset/source_data/tushare/minute_history_dependencies），不放每日行情中，也不复制造成第二份中间数据。样例原有cache_dir仍可复用原样例，不移动或删除用户缓存。
+4. 分页有页数、条数、行数、内存、超时上限。每页检查日期过滤、身份、字段结构和重复页面；允许同页大宗完全重复记录保留原始响应，但对应每日特征标ambiguous_duplicate_records且不汇总，避免猜测重复成交金额。
+5. 单worker按股票读取ZIP至EOF，验证CRC/排序/年份/包络，按日精确关联因子，计算daily_adj/latest_adj乘价格；原始量额不复权。缺daily/basic明确记录，估值/股本/前收和换手率无依据时不填0或套当前值。
+6. 每个序列化记录独立按原始行重算OHLC、复权比值、反算原价和源量额守恒，成功后才写同日文件；文件句柄使用LRU上限，不全量解压。
+7. 整年仅在output_root/.YYYY.staging-PID写一份临时结果；逐文件读回哈希、顺序、行数并验证输入/依赖哈希，通过后原子发布output_root/YYYY。已有年份拒绝覆盖；失败只清理归属本次进程的stage，保留成功API缓存便于重新运行。
+8. supervisor记录worker PID、命令、起始时间和硬超时；超时/取消终止归属进程树。日志和progress更新用于判断真实进度，不把文件存在当作成功。
+
+annual.api_workers默认4、page_size5000（namechange1000）、max_pages_per_query100、max_total_rows2000万、max_memory_bytes8GiB；执行上限12小时，磁盘保留20GiB。参数可调但不能绕过准确性校验。API大字段响应慢，配置annual.fields只请求实际使用列；字段选择不意味着归档全部Tushare数据。
+
+## 验收与源差异
+
+supplier_difference_policy有两种明确选择：
+
+- block：存在供应商差异拒绝发布。
+- report_source_preserved：保留原始分钟量额及价格，把Tushare日线差异全部写supplier_differences.csv，结果只认证源数据转换/回放/覆盖，不宣称供应商一致。当前依照用户要求保留原始分钟数据执行此策略，报告provider_parity_pass清晰区分。
+
+样例仍有10项源量额差异，不修改原值凑齐。年度通过状态full_year_source_pass只代表源转换、覆盖和落盘读回通过；supplier_differences、missing_daily_metadata、missing_daily_basic必须共同审阅。缺非核心每日指标不会删除股票行情，但也不能宣称所有特征齐全。
+
+## 产物、进度与停止
+
+- 正式结果：output_root/YYYY/hs_quant_base_YYYYMMDD.json，内容JSONL，每行一个证券日，旧i/d/code/name及11列分钟布局。
+- 报告：report_dir/YYYY/progress.json、execution.json、metadata_manifest.json、manifest.json、acceptance.json、supplier_differences.csv；行情目录不混报告。
+- 样例：output_root/YYYY-sample；sample --refresh-sample只替换哈希验证属于本任务的样例。validate仍为样例核验，validate-year为年度已发布结果核验。
+- 后台运行可将stdout/stderr分别重定向至report_dir/YYYY/build.stdout.log及build.stderr.log。停止前读取execution.json和progress.json，核实命令/PID归属；Windows用taskkill /PID <supervisor worker_pid> /T /F终止worker树，不按进程名批量杀Python。强制停止后的stage先核实已退出与完整归属再清理，不视为可续写数据。
+
+## 字段与精度
+
+output_precision统一8类上限；price/adjustment28位、volume18位、amount_wan8位、percent/valuation/market_value/share_capital4位，ROUND_HALF_UP、去尾零。降低精度须通过反算与量额守恒，不允许静默截断。
+
+i.features只保留当日资金流、融资融券、涨跌停和大宗汇总，嵌套status/values/units；历史事件、财报、席位明细、未认证技术指标另行归档研究。feature_cutoff=after_close，不可直接当作同日盘中已知输入。详细语义见[data-contracts.md](data-contracts.md)。
+
+完整Tushare独立归档、严格财务修订PIT、龙虎榜去重/技术指标合成不属于本次全年分钟基础转换。外部行情一致性与所有年份是否完成，以实际报告为准。

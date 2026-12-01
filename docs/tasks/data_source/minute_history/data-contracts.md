@@ -107,4 +107,16 @@ daily_basic中的股息率仍属于当日标量，不因移除dividend历史列�
 - 当前5日样例按新公式重建。000001.SZ/20250102收盘约10.280659，与先前现金平移10.223不同；factor_ratio_migration.json记录差异。旧截图匹配结论不适用于新因子比值结果。
 - 因子比值不请求dividend，也不要求因子变动日期逐一匹配公司行为；这不是对供应商所有因子经济正确性的独立认证。外部行情校验须同锚点、同算法。
 - 2025原始5,748只股票均有历史因子文件且均能匹配新映射；全量映射6,173代码，587代码来自历史末条回退。非标准股票代码文件另记manifest，不据此删除源股票。
-- 现有10项分钟源量额与Tushare日线差异仍保留；年度解析/全年依赖及验收器未完成，不宣称正式全年已运行。
+- 现有10项分钟源量额与Tushare日线差异仍保留。年度build已实现，正式数据完成以report_dir/YYYY/acceptance.json为准；实现不等于首次全年通过。
+
+## 年度发布与差异契约
+
+全年源证券以ZIP成员为准，不能用当前供应商股票集合筛掉退市/更名/缺指标股票。交易日必须在交易日历且有精确历史因子；缺核心因子、源数据包络错误、源量额守恒失败和价格反算超限均中止，不发布残缺年份。
+
+daily或daily_basic成功批量响应中没有该代码时明确标记缺失：不删行情、不拿最新估值/股本补历史，不把未知字段填0；daily缺前收时pre_close、daily_pct_chg、amplitude_pct为空。验收分别统计missing_daily_metadata、missing_daily_basic。资金流等空响应仍为no_matching_records；大宗同页完全重复记录保留依赖，但i分组status=ambiguous_duplicate_records且values为空，避免重复汇总。
+
+每个序列化证券日通过源行独立价格/比值/回放及量额检查后才写入文件；文件流式哈希记录，完成后逐日读回验证哈希、证券顺序和行数，校验全部源ZIP/因子/依赖哈希，再原子发布。validate-year可重复验证已发布文件及输入哈希；它以manifest中的源算术证据和精确字节哈希验证，不宣称重新逐行读取所有源CSV。
+
+supplier_difference_policy=block拒绝供应商差异；report_source_preserved保留原始分钟真值，全部差异写supplier_differences.csv。full_year_source_pass只证明源转换/落盘通过，provider_parity_pass单独反映供应商量额一致性；不可把源转换正确当作所有行情来源一致。当前配置选择report_source_preserved，原样例差异不会被掩盖。
+
+正式目录仅有hs_quant_base_YYYYMMDD.json（内容JSONL）；manifest、acceptance、progress、execution及差异CSV均在report_dir/YYYY。必要年度依赖位于annual_cache_dir，和行情输出分离；内存有界索引不落另一份数据。

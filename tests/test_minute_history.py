@@ -11,10 +11,144 @@ from unittest.mock import patch
 from modules.data_source.minute_history.pipeline import (
     Job, api_request, json_text, legacy_transform_record, members, number, read_days, save,
     sample, validate_sample, build_year, sha, prepare_factors, legacy_record, training_features,
+    AnnualMetadata, validate_year, verify_annual_day,
 )
 
 
 class MinuteHistoryTests(unittest.TestCase):
+    def test_annual_timeout_fallback_has_a_single_smaller_page_attempt(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            job = self.job(root)
+            job.config_path = Path('config/quant_etl.example.toml').resolve()
+            job.paths['annual_cache_dir'] = root/'cache'
+            job.c['annual'] = {'page_size':2,'fallback_page_size':1,'max_pages_per_query':3,
+                              'max_total_rows':10,'max_memory_bytes':2**40}
+            provider = AnnualMetadata(job,2025)
+            provider.total_queries = 1
+            path = root/'response'
+            path.write_text('response')
+            calls = []
+            def response(_job,api,params,fields=''):
+                calls.append((params['limit'],params['offset']))
+                if params['limit'] == 2:
+                    raise RuntimeError('bounded timeout')
+                rows = [['000001.SZ','20250102']] if params['offset']==0 else []
+                return {'response':{'data':{'fields':['ts_code','trade_date'],'items':rows}}},path
+            with patch('modules.data_source.minute_history.pipeline.api_request',side_effect=response):
+                _,table = provider.fetch(('daily',{'trade_date':'20250102'}))
+            self.assertEqual(calls,[(2,0),(1,0),(1,1)])
+            self.assertEqual(len(table[1]),1)
+            with patch('modules.data_source.minute_history.pipeline.api_request',side_effect=RuntimeError('timeout')) as mocked:
+                with self.assertRaisesRegex(RuntimeError,'annual daily'):
+                    provider.fetch(('daily',{'trade_date':'20250102'}))
+                self.assertEqual(mocked.call_count,2)
+
+    def test_annual_pagination_repeated_page_and_date_filter(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            job = self.job(root)
+            job.config_path = Path('config/quant_etl.example.toml').resolve()
+            job.paths['annual_cache_dir'] = root / 'cache'
+            job.c['annual'] = {'page_size': 2, 'max_pages_per_query': 2,
+                'max_total_rows': 10, 'max_memory_bytes': 2**40}
+            provider = AnnualMetadata(job, 2025)
+            provider.total_queries = 1
+            path = root / 'response'
+            path.write_text('response')
+            first = [['000001.SZ','20250102',1],['000002.SZ','20250102',2]]
+            last = [['000004.SZ','20250102',3]]
+            def response(_job, api, params, fields=''):
+                return {'response': {'data': {'fields': ['ts_code','trade_date','close'],
+                    'items': first if params['offset'] == 0 else last}}}, path
+            with patch('modules.data_source.minute_history.pipeline.api_request', side_effect=response):
+                key, table = provider.fetch(('daily', {'trade_date':'20250102'}))
+                self.assertEqual(len(table[1]), 3)
+                provider.tables[key] = table
+                wrapped, _ = provider.request('daily', {'ts_code':'000004.SZ','trade_date':'20250102'})
+                self.assertEqual(wrapped['response']['data']['items'], last)
+                last[:] = first[:1]
+                with self.assertRaisesRegex(ValueError, 'repeated pagination'):
+                    provider.fetch(('daily', {'trade_date':'20250102'}))
+                first[0][1] = '20250103'
+                with self.assertRaisesRegex(ValueError, 'date filter ignored'):
+                    provider.fetch(('daily', {'trade_date':'20250102'}))
+
+    def test_annual_build_publish_validate_and_tamper(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            job = self.job(root)
+            job.c.update({'start_year':2025,'end_year':2025,'anchor_encoding':'utf-8',
+                'raw_price_tolerance':'1e-24','ratio_tolerance':'1e-28',
+                'supplier_price_tolerance':'0','supplier_volume_tolerance':'0',
+                'supplier_amount_tolerance':'0',
+                'approval':{'sample_manually_accepted':True,'feature_coverage_accepted':True},
+                'annual':{'supplier_difference_policy':'report_source_preserved',
+                    'output_source_multiplier':1,'amount_rounding_tolerance_yuan':'0.0001',
+                    'max_memory_bytes':2**40,'max_difference_examples':10}})
+            job.c['features'].update({'sample_daily_apis':['daily','daily_basic'],
+                                     'enrich_training_samples':False})
+            job.c['execution'].update({'min_free_bytes':0,'max_open_files':8})
+            job.paths.update({'source_root':root,'factor_dir':root/'factors',
+                'anchor_file':root/'snapshot.csv','latest_factor_file':root/'latest.json',
+                'output_root':root/'output'})
+            job.paths['factor_dir'].mkdir()
+            job.paths['output_root'].mkdir()
+            job.paths['anchor_file'].write_text('code,date,adj_factor\n000001.SZ,20261130,4\n')
+            (job.paths['factor_dir']/'000001.SZ.csv').write_text(
+                'code,date,adj_factor\n000001.SZ,20250102,2\n000001.SZ,20250103,4\n')
+            prepare_factors(job)
+            save(job.reports/'2025-sample/acceptance.json', {'status':'automatic_sample_pass',
+                 'price_transform_pass':True,'price_replay_pass':True,'source_volume_amount_exact_pass':True})
+            dependency = root/'dependency'
+            dependency.write_text('immutable dependency')
+            class Provider:
+                dates = ['20250102','20250103']
+                dependencies = {str(dependency):{'path':str(dependency),'sha256':sha(dependency)}}
+                def __init__(self, job, year): pass
+                def prepare(self): pass
+                def request(self, api, params):
+                    date = params.get('trade_date')
+                    rows = ([{'ts_code':'000001.SZ','trade_date':date,'pre_close':1,
+                              'open':1,'high':1,'low':1,'close':1,'vol':1,'amount':Decimal('.1')}]
+                            if api == 'daily' else [])
+                    fields = list(rows[0]) if rows else []
+                    return {'response':{'data':{'fields':fields,
+                        'items':[[r.get(k) for k in fields] for r in rows]}}}, dependency
+            with zipfile.ZipFile(root/'2025.zip','w') as z:
+                z.writestr('2025/000001.SZ.csv',
+                    'trade_time,open,high,low,close,vol,amount\n'
+                    '2025-01-02 09:31:00,1,1,1,1,100,100\n'
+                    '2025-01-03 09:31:00,1,1,1,1,100,100\n')
+            with patch('modules.data_source.minute_history.pipeline.AnnualMetadata',Provider):
+                result = build_year(job,2025)
+            self.assertEqual((result['source_securities'],result['files'],result['minutes']),(1,2,2))
+            self.assertEqual(result['missing_daily_basic'],2)
+            self.assertEqual(validate_year(job,2025)['status'],'full_year_source_pass')
+            path = job.paths['output_root']/'2025/hs_quant_base_20250102.json'
+            record = json.loads(path.read_text())['000001']
+            self.assertEqual(record['d'][0][2],.5)
+            self.assertFalse(record['i']['daily_basic_available'])
+            self.assertIsNone(record['d'][0][10])
+            path.write_text(path.read_text()+' ')
+            with self.assertRaisesRegex(ValueError,'hash mismatch'):
+                validate_year(job,2025)
+            with self.assertRaises(FileExistsError):
+                build_year(job,2025)
+
+    def test_annual_source_arithmetic_rejects_changed_output(self):
+        with tempfile.TemporaryDirectory() as directory:
+            job = self.job(Path(directory))
+            job.c.update({'raw_price_tolerance':'1e-24','ratio_tolerance':'1e-28',
+                'annual':{'amount_rounding_tolerance_yuan':'0.0001'}})
+            raw = [['09:31', *(Decimal(1) for _ in range(4)),Decimal(100),Decimal(100)]]
+            result = legacy_transform_record(job,'000001.SZ','20250102',raw,Decimal(1),Decimal(2),
+                {'daily':{'values':{'pre_close':None}}},Decimal('.5'),Decimal(0))
+            verify_annual_day(job,'000001.SZ','20250102',raw,json_text(result),Decimal(1),Decimal(2))
+            result['000001']['d'][0][2] = Decimal('.6')
+            with self.assertRaisesRegex(ValueError,'source price/replay'):
+                verify_annual_day(job,'000001.SZ','20250102',raw,json_text(result),Decimal(1),Decimal(2))
+
     def test_all_output_decimal_categories_have_caps(self):
         with tempfile.TemporaryDirectory() as directory:
             job = self.job(Path(directory))
@@ -78,8 +212,9 @@ class MinuteHistoryTests(unittest.TestCase):
                 self.assertEqual(groups['moneyflow']['values'],
                                  {'net_mf_amount': Decimal('-12.34567890')})
                 tables['block_trade'][1] = tables['block_trade'][0]
-                with self.assertRaisesRegex(ValueError, 'duplicate block trades'):
-                    training_features(job, '000001.SZ', '20250102')
+                ambiguous, _ = training_features(job, '000001.SZ', '20250102')
+                self.assertEqual(ambiguous['block_trade']['status'], 'ambiguous_duplicate_records')
+                self.assertEqual(ambiguous['block_trade']['values'], {})
                 tables['block_trade'] = []
                 job.c['features']['training_daily_apis'] = ['stk_factor_pro']
                 with self.assertRaisesRegex(ValueError, 'allowlist'):

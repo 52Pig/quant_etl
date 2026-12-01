@@ -1,5 +1,16 @@
 # issue #3 变更记录
 
+## 2026-12-01：实现并启动2025年度处理
+
+- 原因：此前只完成样例，年度入口始终占位，无法满足用户要求正式跑全年。现在同一minute_history/pipeline.py内实现AnnualMetadata、prepare_year、build_year、verify_annual_day、validate_year，未新增业务脚本。
+- 依赖：配置annual_cache_dir指向dataset/source_data/tushare/minute_history_dependencies；按243个2025交易日批量请求6种日接口并分页名称/行业，不逐证券日发数百万请求。4并发、100页/查询、2000万行、8GiB内存/12小时上限；实际接口大响应超时后用字段白名单压缩请求，成功缓存可复用，错误不当空数据。
+- 发布：原始5,748只股票逐只ZIP流式读取至CRC，精确日因子，沿已指定daily/latest比值。每个序列化记录先独立价格/回放/量额检查，年度逐文件读回哈希/行数/顺序与源依赖哈希，再原子发布；不在结果目录放元数据报告，不全量解压/复制行情。
+- 特征缺失：缺daily/basic保留行情但标未知并计数，不填当前值/0。发现供应商同页大宗完全重复记录，保留原依赖，对应i特征标ambiguous_duplicate_records且不汇总；重复分页仍拒绝。日线供应商差异按显式report_source_preserved写全量CSV，不修改原始分钟值；full_year_source_pass和provider_parity_pass分开，不能伪报全部源一致。
+- 操作：用户已明确批准正式2025全年，批准项在同一TOML本地和example结构一致；--supervise记录PID/命令/启动与结束/退出码，硬超时终止归属进程树；普通错误清理自己stage，已有产物拒绝覆盖。
+- 验证：41项测试通过，新增分页重复/过滤、年度两日原子发布/哈希篡改/缺指标、独立价格篡改检查及一次小页回退上限。实跑先发现大宗重复行和接口偶发大页超时，前者改标歧义不汇总，后者增加5000→1000的单次查询重建，已有成功缓存复用；旧失败进程已退出后才重启。
+- 2025全年任务已实际启动，查询进度21/1461时核实worker PID27540、working_set约207MB，仍在元数据准备阶段。尚无全年完成报告，不以代码或缓存存在当作解析完成。真实进度与资源由report_dir/2025/progress.json、execution.json和stdout/stderr记录；manifest保留运行时pipeline源码哈希与无凭据task配置哈希。
+- 待真实全年检验：源包络/日期异常、全市场指标缺失、供应商差异和处理耗时；后续发现需修复并补测试，不能跳过错误股票。完整Tushare归档/技术指标合成仍为后续任务。
+
 ## 2026-12-01：恢复用户指定两步因子流程
 
 - 用户明确要求沿用原get_code_latest_adj_factor_json→parse_source_data流程；此前从固定日截面缺代码推断缺复权依赖不准确，旧脚本另有历史末条回退。

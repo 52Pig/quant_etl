@@ -8,14 +8,18 @@ import json
 import os
 import re
 import shutil
+import subprocess
+import sys
 import time
 import urllib.error
 import urllib.request
 import zipfile
 from collections import OrderedDict
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from decimal import Decimal, localcontext, ROUND_HALF_UP
 from pathlib import Path
+from threading import Event, Lock
 
 try:
     import tomllib
@@ -24,6 +28,7 @@ except ModuleNotFoundError:
 
 FIELDS = ('open', 'high', 'low', 'close', 'vol', 'amount')
 CODE = re.compile(r'^[0-9]{6}\.(SH|SZ|BJ)$')
+PIPELINE_SHA256 = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
 
 
 def json_text(value):
@@ -82,6 +87,8 @@ class Job:
             raise ValueError('API limits invalid')
 
     def check(self):
+        if getattr(self, 'cancelled', None) is not None and self.cancelled.is_set():
+            raise RuntimeError('task cancelled after a worker failure')
         if time.monotonic() - self.started > self.c['execution']['max_runtime_seconds']:
             raise TimeoutError('configured task runtime exceeded')
 
@@ -262,12 +269,12 @@ def read_days(job, archive, member, year):
         for index, item in enumerate(reader, 2):
             if index % 4096 == 0:
                 job.check()
-            stamp = datetime.strptime(item['trade_time'], '%Y-%m-%d %H:%M:%S')
+            stamp = datetime.fromisoformat(item['trade_time'])
             if stamp.year != year or stamp.second != 0:
                 raise ValueError('minute date/year mismatch: ' + member.filename)
             if prior is not None and stamp <= prior:
                 raise ValueError('duplicate or unsorted source minute: {} {}'.format(member.filename, stamp))
-            date = stamp.strftime('%Y%m%d')
+            date = item['trade_time'][:10].replace('-', '')
             if date != day and rows:
                 yield day, rows
                 rows = []
@@ -276,7 +283,7 @@ def read_days(job, archive, member, year):
             o, h, low, c, vol, amount = values
             if not low <= min(o, c) <= max(o, c) <= h:
                 raise ValueError('invalid OHLC envelope: {} {}'.format(member.filename, stamp))
-            rows.append([stamp.strftime('%H:%M'), *values])
+            rows.append([item['trade_time'][11:16], *values])
             if len(rows) > job.c['execution']['max_rows_per_day']:
                 raise ValueError('minute day exceeds configured row bound')
             prior = stamp
@@ -340,6 +347,22 @@ def api_rows(wrapped):
     return [dict(zip(data['fields'], values)) for values in data['items']]
 
 
+def feature_request(job, api, params):
+    provider = getattr(job, 'annual_metadata', None)
+    if provider is not None:
+        return provider.request(api, params)
+    return api_request(job, api, params)
+
+
+def cached_sha(job, path):
+    if not hasattr(job, 'dependency_hashes'):
+        job.dependency_hashes = {}
+    key = str(path)
+    if key not in job.dependency_hashes:
+        job.dependency_hashes[key] = sha(path)
+    return job.dependency_hashes[key]
+
+
 def features(job):
     results = []
     for spec in job.c['features']['probes']:
@@ -380,29 +403,34 @@ def daily_metadata(job, code, date):
     result = {}
     evidence = []
     for api in job.c['features']['sample_daily_apis']:
-        wrapped, path = api_request(job, api, {'ts_code': code, 'trade_date': date})
+        wrapped, path = feature_request(job, api, {'ts_code': code, 'trade_date': date})
         rows = api_rows(wrapped)
+        if not rows and getattr(job, 'annual_metadata', None) is not None:
+            if api == 'daily':
+                result['daily'] = {'source': 'unavailable', 'values': {'pre_close': None}}
+            evidence.append({'path': str(path), 'sha256': cached_sha(job, path)})
+            continue
         if len(rows) != 1 or rows[0].get('ts_code') != code or rows[0].get('trade_date') != date:
             raise ValueError('missing or ambiguous exact daily metadata: {} {} {}'.format(api, code, date))
         result[api] = {'source': 'tushare.' + api, 'as_of_date': date,
                        'availability': 'end_of_day_retrospective', 'values': rows[0]}
-        evidence.append({'path': str(path), 'sha256': sha(path)})
-    wrapped, path = api_request(job, 'namechange', {'ts_code': code})
+        evidence.append({'path': str(path), 'sha256': cached_sha(job, path)})
+    wrapped, path = feature_request(job, 'namechange', {'ts_code': code})
     names = [row for row in api_rows(wrapped)
              if row.get('ts_code') == code and row.get('start_date') and row['start_date'] <= date
              and (not row.get('end_date') or row['end_date'] >= date)]
     if len(names) > 1:
         raise ValueError('overlapping historical security names')
     result['historical_name'] = names[0] if names else None
-    evidence.append({'path': str(path), 'sha256': sha(path)})
+    evidence.append({'path': str(path), 'sha256': cached_sha(job, path)})
     industry_rows = []
     for is_new in ('Y', 'N'):
-        wrapped, path = api_request(job, 'index_member_all', {'ts_code': code, 'is_new': is_new})
+        wrapped, path = feature_request(job, 'index_member_all', {'ts_code': code, 'is_new': is_new})
         rows = api_rows(wrapped)
         if len(rows) >= 2000:
             raise ValueError('industry response may be truncated')
         industry_rows.extend(rows)
-        evidence.append({'path': str(path), 'sha256': sha(path)})
+        evidence.append({'path': str(path), 'sha256': cached_sha(job, path)})
     valid = {json_text(row): row for row in industry_rows if row.get('ts_code') == code
              and row.get('in_date') and row['in_date'] <= date
              and (not row.get('out_date') or date < row['out_date'])}
@@ -430,7 +458,7 @@ def training_features(job, code, date):
     for api in apis:
         job.check()
         try:
-            wrapped, path = api_request(job, api, {'ts_code': code, 'trade_date': date})
+            wrapped, path = feature_request(job, api, {'ts_code': code, 'trade_date': date})
             rows = api_rows(wrapped)
             if len(rows) >= job.c['features']['max_rows_per_response']:
                 raise RuntimeError('possible truncated response; pagination required')
@@ -438,7 +466,7 @@ def training_features(job, code, date):
                 raise ValueError('daily feature security/date mismatch: ' + api)
             if api != 'block_trade' and len(rows) > 1:
                 raise ValueError('ambiguous daily feature: ' + api)
-            evidence.append({'path': str(path), 'sha256': sha(path)})
+            evidence.append({'path': str(path), 'sha256': cached_sha(job, path)})
             values, units = {}, {}
             def put(field, value, unit, divisor=1):
                 if value is None:
@@ -485,7 +513,8 @@ def training_features(job, code, date):
                     # No institution names or transaction lists in daily output.
                     # Identical rows lack stable transaction identity; refuse to guess.
                     if len({json_text(r) for r in rows}) != len(rows):
-                        raise ValueError('ambiguous duplicate block trades')
+                        groups[api] = {'status': 'ambiguous_duplicate_records', 'values': {}, 'units': {}}
+                        continue
                     values['record_count'] = len(rows)
                     units['record_count'] = 'records'
                     for field, unit, divisor in (('vol', 'lot_100_shares', Decimal('.01')),
@@ -500,25 +529,412 @@ def training_features(job, code, date):
     return groups, evidence
 
 
+def working_set_bytes():
+    if os.name != 'nt':
+        import resource
+        return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * 1024
+    import ctypes
+    from ctypes import wintypes
+    class Counters(ctypes.Structure):
+        _fields_ = [('cb', wintypes.DWORD), ('faults', wintypes.DWORD)] + [
+            (name, ctypes.c_size_t) for name in ('peak_working', 'working', 'peak_paged',
+            'paged', 'peak_nonpaged', 'nonpaged', 'pagefile', 'peak_pagefile', 'private')]
+    counters = Counters()
+    counters.cb = ctypes.sizeof(counters)
+    if not ctypes.windll.psapi.GetProcessMemoryInfo(ctypes.c_void_p(-1),
+                                                   ctypes.byref(counters), counters.cb):
+        raise RuntimeError('cannot monitor annual process memory')
+    return counters.working
+
+
+class AnnualMetadata:
+    """Bounded bulk request cache; raw row arrays indexed in memory, no extra dataset."""
+    def __init__(self, job, year):
+        self.job, self.year = job, year
+        self.settings = job.c['annual']
+        self.tables, self.dependencies = {}, {}
+        self.lock = Lock()
+        self.completed = 0
+        self.row_count = 0
+        self.dates = []
+        self.cache_job = Job(job.config_path)
+        self.cache_job.c['features']['offline'] = job.c['features']['offline']
+        self.cache_job.paths['cache_dir'] = job.paths['annual_cache_dir']
+        self.cache_job.started = job.started
+        job.cancelled = self.cache_job.cancelled = Event()
+
+    def fetch(self, spec, page_size_override=None):
+        api, params = spec
+        size = page_size_override or self.settings.get('page_sizes', {}).get(api, self.settings['page_size'])
+        requested_fields = self.settings.get('fields', {}).get(api, '')
+        if not 1 <= size <= 5000:
+            raise ValueError('annual page size must be between 1 and 5000')
+        fields, indexed, seen, paths = None, {}, set(), []
+        for page in range(self.settings['max_pages_per_query']):
+            self.job.check()
+            try:
+                wrapped, path = api_request(self.cache_job, api,
+                    dict(params, limit=size, offset=page * size), requested_fields)
+            except RuntimeError as error:
+                fallback = self.settings.get('fallback_page_size', size)
+                if page_size_override is None and 1 <= fallback < size:
+                    print('Retrying annual query with smaller pages: {} {} {}->{}'.format(
+                        api, params, size, fallback), flush=True)
+                    return self.fetch(spec, fallback)
+                raise RuntimeError('annual {} {} failed: {}'.format(api, params, error)) from error
+            data = wrapped['response']['data']
+            if fields is None:
+                fields = data['fields']
+            if fields != data['fields'] or len(data['items']) > size:
+                raise ValueError('pagination schema/size changed: ' + api)
+            page_seen = set()
+            for values in data['items']:
+                row = dict(zip(fields, values))
+                code = row.get('ts_code')
+                if not isinstance(code, str) or not CODE.fullmatch(code):
+                    raise ValueError('invalid bulk security identity: ' + api)
+                if 'trade_date' in params and row.get('trade_date') != params['trade_date']:
+                    raise ValueError('bulk date filter ignored: ' + api)
+                identity = json_text(values) if api in ('block_trade', 'namechange', 'index_member_all') else code
+                if identity in seen or (identity in page_seen and api != 'block_trade'):
+                    raise ValueError('duplicate/repeated pagination row: ' + api)
+                page_seen.add(identity)
+                indexed.setdefault(code, []).append(values)
+            seen.update(page_seen)
+            paths.append({'path': str(path), 'sha256': sha(path)})
+            if len(data['items']) < size:
+                break
+        else:
+            raise RuntimeError('annual pagination page bound exceeded: ' + api)
+        key = (api, params.get('trade_date', params.get('is_new', 'all')))
+        with self.lock:
+            self.completed += 1
+            self.row_count += len(seen)
+            if (self.row_count > self.settings['max_total_rows'] or
+                    working_set_bytes() > self.settings['max_memory_bytes']):
+                raise RuntimeError('annual metadata memory/row budget exceeded')
+            for evidence in paths:
+                self.dependencies[evidence['path']] = evidence
+            progress = {'phase': 'preparing_metadata', 'queries_completed': self.completed,
+                'queries_total': self.total_queries, 'rows': self.row_count,
+                'last_api': api, 'last_params': params, 'pid': os.getpid(),
+                'working_set_bytes': working_set_bytes()}
+            save(self.job.reports / str(self.year) / 'progress.json', progress)
+            print('Annual metadata {}/{}: {} {} rows={}'.format(
+                self.completed, self.total_queries, api, params, len(seen)), flush=True)
+        return key, (fields, indexed, paths[0]['path'])
+
+    def prepare(self):
+        self.job.check()
+        wrapped, path = api_request(self.cache_job, 'trade_cal', {
+            'exchange': 'SSE', 'start_date': str(self.year)+'0101', 'end_date': str(self.year)+'1231'})
+        rows = api_rows(wrapped)
+        calendar = [r['cal_date'] for r in rows if str(r['is_open']) == '1']
+        if (len(set(calendar)) != len(calendar) or not calendar or
+                any(not re.fullmatch(str(self.year)+r'\d{4}', d) for d in calendar)):
+            raise ValueError('invalid annual trading calendar')
+        self.dates = sorted(calendar)
+        self.dependencies[str(path)] = {'path': str(path), 'sha256': sha(path)}
+        apis = list(dict.fromkeys(self.job.c['features']['sample_daily_apis'] +
+                                 self.job.c['features']['training_daily_apis']))
+        specs = [(api, {'trade_date': date}) for date in self.dates for api in apis]
+        specs += [('namechange', {}), ('index_member_all', {'is_new': 'Y'}),
+                  ('index_member_all', {'is_new': 'N'})]
+        self.total_queries = len(specs)
+        workers = self.settings['api_workers']
+        if not 1 <= workers <= 8:
+            raise ValueError('annual API workers must be between 1 and 8')
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            try:
+                for key, table in pool.map(self.fetch, specs):
+                    self.tables[key] = table
+            except BaseException:
+                self.job.cancelled.set()
+                raise
+        manifest = {'year': self.year, 'status': 'annual_metadata_prepared',
+            'dates': self.dates, 'queries': self.completed, 'rows': self.row_count,
+            'dependencies': list(self.dependencies.values()),
+            'pagination': 'offset_limit_exact_duplicate_and_filter_checks',
+            'historical_revisions_certified': False}
+        save(self.job.reports / str(self.year) / 'metadata_manifest.json', manifest)
+        return manifest
+
+    def request(self, api, params):
+        code = params['ts_code']
+        key = (api, params.get('trade_date', params.get('is_new', 'all')))
+        if key not in self.tables:
+            raise ValueError('annual metadata query was not prepared: ' + str(key))
+        fields, indexed, path = self.tables[key]
+        return {'response': {'data': {'fields': fields, 'items': indexed.get(code, [])}}}, Path(path)
+
+
+def prepare_year(job, year):
+    provider = AnnualMetadata(job, year)
+    manifest = provider.prepare()
+    return {'status': manifest['status'], 'year': year, 'dates': len(manifest['dates']),
+            'queries': manifest['queries'], 'rows': manifest['rows']}
+
+
+def verify_annual_day(job, code, date, raw, payload, factor, anchor):
+    """Independent source-backed arithmetic on the exact serialized output."""
+    parsed = json.loads(payload, parse_float=Decimal, parse_int=Decimal)
+    record = parsed[code.split('.')[0]]
+    info, minutes = record['i'], record['d']
+    if record['code'] != code or info['trade_date'] != date or len(raw) != len(minutes):
+        raise ValueError('annual output identity/coverage mismatch')
+    with localcontext() as context:
+        context.prec = job.c['precision'] + 16
+        expected_weight = factor / anchor
+        if (abs(info['adjustment_weight'] - expected_weight) > Decimal(job.c['ratio_tolerance']) or
+                info['adjustment_offset'] != 0):
+            raise ValueError('annual adjustment ratio mismatch')
+        volume, amount = Decimal(0), Decimal(0)
+        for source, output in zip(raw, minutes):
+            if len(output) != 11 or output[0] != date + source[0].replace(':', '') + '00':
+                raise ValueError('annual timestamp/column mismatch')
+            for source_index, output_index in ((1, 1), (2, 3), (3, 4), (4, 2)):
+                price = source[source_index] * factor / anchor
+                replay = output[output_index] / info['adjustment_weight']
+                if (abs(output[output_index] - price) > Decimal(job.c['raw_price_tolerance']) or
+                        abs(replay - source[source_index]) > Decimal(job.c['raw_price_tolerance'])):
+                    raise ValueError('annual source price/replay mismatch')
+            if output[5] * 100 != source[5]:
+                raise ValueError('annual source volume changed')
+            if abs(output[6] * 10000 - source[6]) > Decimal(job.c['annual']['amount_rounding_tolerance_yuan']):
+                raise ValueError('annual source amount rounding exceeded')
+            volume += source[5]
+            amount += source[6]
+        if info['daily_volume'] * 100 != volume:
+            raise ValueError('annual daily volume changed')
+        if abs(info['daily_amount'] * 10000 - amount) > Decimal(job.c['annual']['amount_rounding_tolerance_yuan']):
+            raise ValueError('annual daily amount rounding exceeded')
+    return record
+
+
+def validate_year(job, year, target=None, manifest=None):
+    target = target or job.paths['output_root'] / str(year)
+    report_dir = job.reports / str(year)
+    if manifest is None:
+        manifest = json.loads((report_dir / 'manifest.json').read_text(encoding='utf-8'))
+    if manifest.get('source_arithmetic_checked') is not True:
+        raise ValueError('annual source-backed arithmetic evidence missing')
+    if (sha(job.archive(year)) != manifest['source_sha256'] or
+            sha(job.paths['latest_factor_file']) != manifest['latest_factor_sha256']):
+        raise ValueError('annual source/latest mapping changed')
+    if {p.name for p in target.iterdir()} != set(manifest['outputs']):
+        raise ValueError('annual daily file coverage mismatch')
+    count, minutes = 0, 0
+    for index, (name, expected) in enumerate(sorted(manifest['outputs'].items()), 1):
+        job.check()
+        path = target / name
+        if sha(path) != expected['sha256']:
+            raise ValueError('annual output hash mismatch: ' + name)
+        prior, lines = '', 0
+        with path.open('r', encoding='utf-8') as source:
+            for line in source:
+                # Serialized records were arithmetically checked before writing;
+                # exact hashes above prove the final bytes match those records.
+                symbol = line[2:8]
+                if not symbol.isdigit() or symbol <= prior:
+                    raise ValueError('annual duplicate/unsorted security records')
+                prior, lines = symbol, lines + 1
+        if lines != expected['security_days']:
+            raise ValueError('annual security-day count differs')
+        count += lines
+        minutes += expected['minutes']
+        if index % 10 == 0:
+            save(report_dir / 'progress.json', {'phase': 'validating_output', 'pid': os.getpid(),
+                'files_checked': index, 'files_total': len(manifest['outputs'])})
+            print('Annual read-back validation {}/{}'.format(index, len(manifest['outputs'])), flush=True)
+    if count != manifest['security_days'] or minutes != manifest['minutes']:
+        raise ValueError('annual aggregate coverage differs')
+    for code, digest in manifest['factor_hashes'].items():
+        job.check()
+        if sha(job.paths['factor_dir'] / (code + '.csv')) != digest:
+            raise ValueError('annual historical factors changed')
+    for evidence in manifest['dependencies']:
+        job.check()
+        if sha(Path(evidence['path'])) != evidence['sha256']:
+            raise ValueError('annual dependency changed')
+    return {'status': 'full_year_source_pass', 'year': year, 'files': len(manifest['outputs']),
+            'source_securities': manifest['source_securities'], 'security_days': count,
+            'minutes': minutes, 'source_price_replay_pass': True,
+            'source_volume_amount_pass': True, 'output_readback_hashes_pass': True,
+            'supplier_differences': manifest['supplier_differences'],
+            'missing_daily_metadata': manifest['missing_daily_metadata'],
+            'missing_daily_basic': manifest['missing_daily_basic'],
+            'provider_parity_pass': manifest['supplier_differences'] == 0 and
+                                    manifest['missing_daily_metadata'] == 0}
+
+
 def build_year(job, year):
-    """Build only after explicit acceptance; never bypass unresolved anchor coverage."""
-    acceptance_path = job.reports / (str(job.c['end_year']) + '-sample') / 'acceptance.json'
+    """Bulk-enrich, stream ZIP members, independently verify, atomically publish."""
     if not job.c['approval']['sample_manually_accepted'] or not job.c['approval']['feature_coverage_accepted']:
         raise RuntimeError('Manual sample and feature-coverage acceptance are required in local configuration')
-    if not acceptance_path.is_file():
-        raise RuntimeError('Independent sample acceptance report is missing')
-    acceptance = json.loads(acceptance_path.read_text(encoding='utf-8'))
-    if acceptance['status'] != 'automatic_sample_pass':
-        raise RuntimeError('Unresolved source differences: sample acceptance did not pass')
     if year not in job.years():
         raise ValueError('year outside configured scope')
-    for prior_year in range(job.c['end_year'], year, -1):
-        prior_path = job.paths['output_root'] / str(prior_year) / 'acceptance.json'
-        if not prior_path.is_file() or json.loads(prior_path.read_text(encoding='utf-8')).get('status') != 'full_year_pass':
-            raise RuntimeError('Descending order requires accepted prior year ' + str(prior_year))
-    # Current prototype has sample-level metadata only. Do not silently fetch millions
-    # of per-security requests or publish a year without reviewed historical semantics.
-    raise RuntimeError('Annual historical feature batch cache and full-year independent validator are not yet certified; no annual output was written')
+    settings = job.c['annual']
+    if settings['supplier_difference_policy'] not in ('block', 'report_source_preserved'):
+        raise ValueError('unknown supplier difference policy')
+    sample_acceptance = json.loads((job.reports / (str(job.c['end_year'])+'-sample') /
+                                   'acceptance.json').read_text(encoding='utf-8'))
+    if not all(sample_acceptance.get(k) for k in ('price_transform_pass', 'price_replay_pass',
+                                                 'source_volume_amount_exact_pass')):
+        raise RuntimeError('sample arithmetic/conservation has not passed')
+    if settings['supplier_difference_policy'] == 'block' and sample_acceptance['status'] != 'automatic_sample_pass':
+        raise RuntimeError('sample supplier differences blocked by configured policy')
+    for previous in range(job.c['end_year'], year, -1):
+        prior = job.reports / str(previous) / 'acceptance.json'
+        if not prior.is_file() or json.loads(prior.read_text(encoding='utf-8')).get('status') != 'full_year_source_pass':
+            raise RuntimeError('descending order requires prior year acceptance')
+    target = job.paths['output_root'] / str(year)
+    if target.exists():
+        raise FileExistsError('annual output already exists; validate it, do not append/overwrite')
+    stage = target.with_name('.' + str(year) + '.staging-' + str(os.getpid()))
+    if stage.exists():
+        raise FileExistsError('annual staging already exists')
+    anchors = job.anchors()
+    with zipfile.ZipFile(job.archive(year)) as archive:
+        entries = members(archive)
+        missing = [c for c, _ in entries if c not in anchors or
+                   not (job.paths['factor_dir'] / (c + '.csv')).is_file()]
+        if missing:
+            save(job.reports / str(year) / 'missing_factors.json', missing)
+            raise ValueError('annual factors missing for {} source securities'.format(len(missing)))
+        estimated = sum(m.file_size for _, m in entries) * settings['output_source_multiplier']
+    if shutil.disk_usage(job.paths['output_root']).free < estimated + job.c['execution']['min_free_bytes']:
+        raise RuntimeError('annual disk budget insufficient')
+    report_dir = job.reports / str(year)
+    report_dir.mkdir(parents=True, exist_ok=True)
+    provider = AnnualMetadata(job, year)
+    try:
+        provider.prepare()
+    except BaseException as error:
+        save(report_dir / 'progress.json', {'phase': 'failed_preparing_metadata', 'pid': os.getpid(),
+             'error_type': type(error).__name__, 'reason': str(error),
+             'queries_completed': provider.completed, 'queries_total': provider.total_queries})
+        raise
+    job.annual_metadata = provider
+    calendar = set(provider.dates)
+    handles, outputs, factor_hashes = OrderedDict(), {}, {}
+    stock_stats = []
+    differences = missing_daily = missing_basic = total_days = total_minutes = 0
+    difference_examples = []
+    stage.mkdir()
+    started = time.monotonic()
+    try:
+        with zipfile.ZipFile(job.archive(year)) as archive, (report_dir / 'supplier_differences.csv').open(
+                'w', encoding='utf-8-sig', newline='') as discrepancy_file:
+            writer = csv.writer(discrepancy_file)
+            writer.writerow(['code', 'date', 'field', 'source', 'supplier', 'difference', 'unit'])
+            for stock_index, (code, member) in enumerate(entries, 1):
+                job.check()
+                factors = job.factor_series(code)
+                factor_hashes[code] = sha(job.paths['factor_dir'] / (code + '.csv'))
+                stock_days = stock_minutes = 0
+                for date, raw in read_days(job, archive, member, year):
+                    if date not in calendar or date not in factors:
+                        raise ValueError('source date missing calendar/exact factor: {} {}'.format(code, date))
+                    metadata, _ = daily_metadata(job, code, date)
+                    if any(group['status'] == 'request_failed' for group in
+                           metadata.get('training_features', {}).values()):
+                        raise RuntimeError('annual feature request failed')
+                    missing_daily += metadata['daily']['source'] == 'unavailable'
+                    missing_basic += 'daily_basic' not in metadata
+                    record, _ = legacy_record(job, code, date, raw, factors[date], anchors[code], metadata)
+                    payload = json_text(record)
+                    verify_annual_day(job, code, date, raw, payload, factors[date], anchors[code])
+                    name = 'hs_quant_base_' + date + '.json'
+                    if name not in handles:
+                        if len(handles) >= job.c['execution']['max_open_files'] - 4:
+                            _, old = handles.popitem(last=False)
+                            old.close()
+                        handles[name] = (stage / name).open('a', encoding='utf-8', newline='\n',
+                                                          buffering=65536)
+                    handles.move_to_end(name)
+                    handles[name].write(payload + '\n')
+                    state = outputs.setdefault(name, {'hash': hashlib.sha256(), 'security_days': 0, 'minutes': 0})
+                    state['hash'].update((payload + '\n').encode('utf-8'))
+                    state['security_days'] += 1
+                    state['minutes'] += len(raw)
+                    stock_days += 1
+                    stock_minutes += len(raw)
+                    supplier = metadata['daily']['values']
+                    observed = {'open': raw[0][1], 'high': max(r[2] for r in raw),
+                                'low': min(r[3] for r in raw), 'close': raw[-1][4],
+                                'vol': sum((r[5] for r in raw), Decimal(0)),
+                                'amount': sum((r[6] for r in raw), Decimal(0))}
+                    for field, value in observed.items():
+                        if supplier.get(field) is None:
+                            continue
+                        reference = Decimal(str(supplier[field])) * (100 if field == 'vol' else 1000 if field == 'amount' else 1)
+                        tolerance = Decimal(job.c['supplier_volume_tolerance'] if field == 'vol' else
+                            job.c['supplier_amount_tolerance'] if field == 'amount' else job.c['supplier_price_tolerance'])
+                        if abs(value-reference) > tolerance:
+                            differences += 1
+                            writer.writerow([code, date, field, value, reference, value-reference,
+                                             'shares' if field == 'vol' else 'CNY'])
+                            if len(difference_examples) < settings['max_difference_examples']:
+                                difference_examples.append({'code': code, 'date': date, 'field': field,
+                                                            'source': value, 'supplier': reference})
+                    total_days += 1
+                    total_minutes += len(raw)
+                if not stock_days:
+                    raise ValueError('empty source security: ' + code)
+                stock_stats.append({'code': code, 'days': stock_days, 'minutes': stock_minutes})
+                if shutil.disk_usage(stage).free < job.c['execution']['min_free_bytes']:
+                    raise RuntimeError('annual disk reserve reached')
+                if working_set_bytes() > settings['max_memory_bytes']:
+                    raise RuntimeError('annual process memory bound reached')
+                elapsed = time.monotonic() - started
+                progress = {'phase': 'parsing', 'year': year, 'pid': os.getpid(),
+                    'securities_completed': stock_index, 'securities_total': len(entries),
+                    'security_days': total_days, 'minutes': total_minutes, 'last_code': code,
+                    'elapsed_seconds': int(elapsed), 'supplier_differences': differences,
+                    'missing_daily_metadata': missing_daily, 'missing_daily_basic': missing_basic,
+                    'staging': str(stage), 'target': str(target)}
+                save(report_dir / 'progress.json', progress)
+                print('Annual parsed {}/{}: {} days={} minutes={}'.format(
+                    stock_index, len(entries), code, total_days, total_minutes), flush=True)
+        for handle in handles.values():
+            handle.close()
+        handles.clear()
+        if differences and settings['supplier_difference_policy'] == 'block':
+            raise RuntimeError('annual supplier differences blocked by configured policy')
+        manifest = {'year': year, 'source': str(job.archive(year)),
+            'pipeline_sha256': PIPELINE_SHA256,
+            'task_config_sha256': hashlib.sha256(json_text(job.c).encode('utf-8')).hexdigest(),
+            'source_sha256': sha(job.archive(year)),
+            'latest_factor_sha256': sha(job.paths['latest_factor_file']),
+            'source_securities': len(entries), 'source_security_stats': stock_stats,
+            'security_days': total_days, 'minutes': total_minutes,
+            'supplier_differences': differences, 'supplier_difference_examples': difference_examples,
+            'supplier_difference_policy': settings['supplier_difference_policy'],
+            'missing_daily_metadata': missing_daily, 'missing_daily_basic': missing_basic,
+            'source_arithmetic_checked': True, 'adjustment_basis': 'daily_adj_divided_by_latest_adj',
+            'outputs': {name: {'sha256': state['hash'].hexdigest(),
+                       'security_days': state['security_days'], 'minutes': state['minutes']}
+                        for name, state in outputs.items()}, 'factor_hashes': factor_hashes,
+            'dependencies': list(provider.dependencies.values())}
+        save(report_dir / 'manifest.json', manifest)
+        accepted = validate_year(job, year, stage, manifest)
+        os.replace(stage, target)
+        save(report_dir / 'acceptance.json', accepted)
+        save(report_dir / 'progress.json', dict(accepted, phase='complete', pid=os.getpid(), target=str(target)))
+        return accepted
+    except BaseException as error:
+        for handle in handles.values():
+            handle.close()
+        save(report_dir / 'progress.json', {'phase': 'failed', 'pid': os.getpid(),
+             'error_type': type(error).__name__, 'reason': str(error),
+             'security_days': total_days, 'minutes': total_minutes, 'last_code': code if stock_stats else None})
+        # Only our explicitly named staging path under the configured output root.
+        if (stage.parent.resolve() == job.paths['output_root'].resolve() and
+                stage.name == '.' + str(year) + '.staging-' + str(os.getpid()) and stage.exists()):
+            shutil.rmtree(stage)
+        raise
+    finally:
+        del job.annual_metadata
 
 
 
@@ -537,7 +953,7 @@ def legacy_record(job, code, date, raw, factor, anchor, metadata):
         'adjustment_anchor_date': job.c['anchor_date'],
         'latest_adj_factor_date': lineage.get('factor_date', job.c['anchor_date']),
         'latest_adj_factor_source': lineage.get('source', 'dated_snapshot')})
-    return record, {'path': str(path), 'sha256': sha(path)}
+    return record, {'path': str(path), 'sha256': cached_sha(job, path)}
 
 
 def legacy_transform_record(job, code, date, raw, factor, anchor, metadata, weight, offset):
@@ -597,7 +1013,8 @@ def legacy_transform_record(job, code, date, raw, factor, anchor, metadata, weig
         vol = sum((r[5] for r in raw), Decimal(0))
         amount = sum((r[6] for r in raw), Decimal(0))
         daily = metadata['daily']['values']
-        preclose = Decimal(str(daily['pre_close'])) * weight + offset
+        preclose = (Decimal(str(daily['pre_close'])) * weight + offset
+                    if daily.get('pre_close') is not None else None)
         info.update({'bar_open': minutes[0][1], 'bar_close': minutes[-1][2],
                      'bar_high': max(r[3] for r in minutes), 'bar_low': min(r[4] for r in minutes),
                      'daily_volume': vol / 100, 'daily_amount': amount / 10000, 'pre_close': preclose,
@@ -979,14 +1396,43 @@ def validate_sample(job, year):
 
 def main(argv=None):
     p = argparse.ArgumentParser(prog='quant-etl minute-history')
-    p.add_argument('command', choices=['prepare-factors', 'inventory', 'features', 'sample', 'validate', 'budget', 'build', 'run'])
+    p.add_argument('command', choices=['prepare-factors', 'prepare-year', 'validate-year', 'inventory', 'features', 'sample', 'validate', 'budget', 'build', 'run'])
     p.add_argument('--config', type=Path, default=Path(__file__).resolve().parents[4] / 'config/quant_etl.toml')
     p.add_argument('--year', type=int)
     p.add_argument('--refresh-sample', action='store_true', help='Replace only a hash-verified existing sample')
+    p.add_argument('--supervise', action='store_true', help='Run an owned child with a hard process-tree timeout')
     args = p.parse_args(argv)
     job = Job(args.config)
+    if args.supervise:
+        year = args.year or job.c['end_year']
+        command = [sys.executable, '-u', '-m', 'modules', 'minute-history', args.command,
+                   '--year', str(year), '--config', str(args.config.resolve())]
+        if args.refresh_sample:
+            command.append('--refresh-sample')
+        child = subprocess.Popen(command)
+        ownership = {'supervisor_pid': os.getpid(), 'worker_pid': child.pid,
+                     'started_at': datetime.now(timezone.utc).isoformat(), 'command': command,
+                     'timeout_seconds': job.c['execution']['max_runtime_seconds'] + 60}
+        path = job.reports / str(year) / 'execution.json'
+        save(path, dict(ownership, status='running'))
+        try:
+            result = child.wait(timeout=ownership['timeout_seconds'])
+        except BaseException:
+            if os.name == 'nt':
+                subprocess.run(['taskkill', '/PID', str(child.pid), '/T', '/F'],
+                               timeout=15, capture_output=True)
+            else:
+                child.kill()
+            child.wait(timeout=15)
+            save(path, dict(ownership, status='terminated', exit_code=124))
+            raise
+        save(path, dict(ownership, status='complete' if result == 0 else 'failed', exit_code=result,
+                        finished_at=datetime.now(timezone.utc).isoformat()))
+        return result
     if args.command == 'prepare-factors':
         result = prepare_factors(job)
+    elif args.command == 'prepare-year':
+        result = prepare_year(job, args.year or job.c['end_year'])
     elif args.command == 'inventory':
         result = inventory(job)
     elif args.command == 'features':
@@ -999,6 +1445,8 @@ def main(argv=None):
         result = budget(job)
     elif args.command == 'build':
         result = build_year(job, args.year or job.c['end_year'])
+    elif args.command == 'validate-year':
+        result = validate_year(job, args.year or job.c['end_year'])
     else:
         result = {'years': []}
         for year in job.years():

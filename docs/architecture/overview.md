@@ -6,7 +6,7 @@
 
 每日输出与原始归档分离：sample只调用当日数值白名单moneyflow/margin_detail/stk_limit及block_trade汇总，价格读取历史adj及prepare-factors生成的最新映射。i.features不承载历史事件/财报/席位列表或缓存索引。完整Tushare归档为后续独立模块，优先在原位复用已验证的dataset数据。
 
-用户指定两步流程后：先生成最新adj映射，再用daily_adj/latest_adj乘价格；日级weight保存比值、offset=0。已移除公司行为价格路径。旧截图认证只适用于已停用的现金平移版本，新版单独保留公式/回放及迁移差异报告。输出沿用i/d布局和日文件命名；当前仍为5日样本，年度依赖/解析/验收器未完成。
+用户指定两步流程后：先生成最新adj映射，再用daily_adj/latest_adj乘价格；日级weight保存比值、offset=0。已移除公司行为价格路径。年度build已实现批量分页依赖、源记录逐日算术核验、文件读回哈希和原子发布。旧现金平移截图结论不适用于此口径；首次全年实际状态以报告为准。
 
 新增 `src/modules/data_source/minute_history/pipeline.py`，共享CLI仅注册该模块，配置仍为唯一TOML，不复制因子任务实现。
 
@@ -18,6 +18,15 @@ flowchart LR
     Z[只读年度ZIP] --> S[sample: 逐证券流式读取]
     A[历史因子与固定锚点] --> L[prepare-factors: 最新adj映射和来源清单]
     L --> S
+    C --> Y[AnnualMetadata: 全年日历/分页日指标/历史名称和行业]
+    Y --> YC[dataset独立依赖压缩缓存]
+    YC --> BLD[build_year: ZIP按股票和日期流式读取]
+    L --> BLD
+    Z --> BLD
+    BLD --> AV[verify_annual_day: 对序列化输出独立算术复核]
+    AV --> ST[年度唯一staging日文件]
+    ST --> RV[validate_year: 读回哈希/行数/顺序/源和依赖哈希]
+    RV --> PUB[原子发布YYYY目录]
     K --> S
     S --> O[YYYY-sample JSONL: 行情和紧凑当日特征]
     S --> M[report_dir: manifest和依赖哈希]
@@ -33,7 +42,7 @@ flowchart LR
 调用：`modules.cli.main → minute_history.main → Job(TOML) → inventory / features / sample / validate_sample`。
 prepare_factors生成最新adj映射及哈希来源清单；sample调用read_days、factor_series、daily_metadata、legacy_record与legacy_transform_record；validate_sample独立读取源CSV、历史因子和映射验算比值与回放，不请求公司行为。
 API请求统一 api_request，稳定请求键缓存、超时/有界退避、秘密不进入缓存键。
-年度build/run目前主动拒绝，不能标为生产模块已经完成。样本原始量额来源精度与锚点缺口须先解决。
+年度调用：main(--supervise)→子进程build_year→AnnualMetadata.prepare/fetch→daily_metadata/legacy_record→verify_annual_day→validate_year→原子发布；supervisor有归属记录和硬超时终止树。年度依赖只保留原始API缓存、内存索引和一份临时行情，不建立第二份持久中间数据。供应商差异按明确配置block或report_source_preserved处理；缺非核心元数据保留股票并标未知，源价格/量额转换错误仍必须阻止发布。
 
 本项目是可扩展的本地量化数据处理工具集。按 `src/modules/<业务领域>/<任务>/` 划分任务，每个小任务有一个主处理脚本。统一入口负责分发，任务负责业务规则；配置、测试、数据产物各自独立。
 
