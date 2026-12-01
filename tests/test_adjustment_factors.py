@@ -5,8 +5,8 @@ import unittest
 import zipfile
 from pathlib import Path
 
-from quant_etl.adjustment_factors import build, validate
-from quant_etl.models import AdjustmentFactorConfig
+from quant_etl.adjustment_factors import AdjustmentFactorConfig, build, validate
+from quant_etl.adjustment_factors import _insert, load_config, main
 
 
 def write_csv(path, rows):
@@ -29,6 +29,71 @@ def write_snapshot(root, date, rows, month=None):
 
 
 class BuildTest(unittest.TestCase):
+    def test_build_honors_configured_patterns_and_encodings(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            baseline = root / "baseline"
+            baseline.mkdir()
+            snapshots = root / "snapshots"
+            output = root / "output"
+            (baseline / "history.data").write_text(
+                "code,date,adj_factor\n000001.SZ,20250822,1.00000000000000001\n",
+                encoding="utf-16",
+            )
+            (baseline / "ignored.csv").write_text("invalid input", encoding="utf-8")
+            write_snapshot(snapshots, "2025-08-25", [
+                {"code": "000001.SZ", "date": "20250825", "adj_factor": "1.1"},
+            ])
+            report = build(AdjustmentFactorConfig(
+                baseline, snapshots, output, "20250822", "20250825",
+                encoding="utf-16", baseline_encoding="utf-16",
+                snapshot_encoding="utf-8", baseline_pattern="*.data",
+            ))
+            self.assertEqual(report["statistics"]["rows"], 2)
+            self.assertEqual(validate(output, "20250825", "utf-16")["files"], 1)
+            self.assertIn("1.00000000000000001",
+                          (output / "000001.SZ.csv").read_text(encoding="utf-16"))
+
+    def test_conflicts_beyond_float_precision_are_rejected(self):
+        with self.assertRaises(ValueError):
+            _insert({"20250822": "1.00000000000000001"}, "20250822",
+                    "1.00000000000000002", "precision test")
+
+    def test_output_validation_rejects_short_codes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            write_csv(output / "12345.SZ.csv", [
+                {"code": "12345.SZ", "date": "20250822", "adj_factor": "1"},
+            ])
+            with self.assertRaises(ValueError):
+                validate(output)
+
+    def test_config_controls_validation_paths_dates_and_encoding(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            output = root / "output"
+            output.mkdir()
+            write_csv(output / "000001.SZ.csv", [
+                {"code": "000001.SZ", "date": "20250825", "adj_factor": "1"},
+            ])
+            settings = {
+                "paths": {"baseline_dir": str(root / "baseline"),
+                          "snapshot_root": str(root / "snapshots"),
+                          "output_dir": str(output)},
+                "adjustment_factors": {"baseline_cutoff": "20250822",
+                    "snapshot_end": "20250825", "encoding": "utf-8",
+                    "baseline_encoding": "utf-8-sig", "snapshot_encoding": "gb18030",
+                    "baseline_pattern": "*.csv", "snapshot_pattern": "*.zip"},
+                "execution": {"max_runtime_seconds": 60,
+                              "progress_every_snapshots": 10,
+                              "progress_every_files": 10},
+            }
+            config_path = root / "config.json"
+            config_path.write_text(json.dumps(settings), encoding="utf-8")
+            self.assertEqual(load_config(config_path).output_dir, output)
+            self.assertEqual(main(["validate-adjustment-factors", "--config",
+                                   str(config_path)]), 0)
+
     def test_non_finite_factor_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -121,6 +186,9 @@ class BuildTest(unittest.TestCase):
             self.assertEqual(validate(output, "20250825")["files"], 4)
             manifest_text = (output / "manifest.json").read_text(encoding="utf-8")
             self.assertNotIn("test-secret-not-for-manifest", manifest_text)
+            (output / "688999.SH.csv").unlink()
+            with self.assertRaises(ValueError):
+                validate(output, "20250825")
 
     def test_conflicting_duplicate_fails_without_publishing(self):
         with tempfile.TemporaryDirectory() as directory:
