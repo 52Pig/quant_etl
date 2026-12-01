@@ -732,6 +732,19 @@ class AnnualMetadata:
         specs += [('namechange', {'ts_code': code}),
                   ('index_member_all', {'ts_code': code, 'is_new': 'Y'}),
                   ('index_member_all', {'ts_code': code, 'is_new': 'N'})]
+        if self.settings.get('skip_tushare_enrichment', False):
+            self.tables.clear()
+            path = self.job.reports / str(self.year) / 'metadata_failures' / 'enrichment_deferred.json'
+            if not path.exists():
+                save(path, {'status': 'deferred_performance', 'apis': sorted({api for api, _ in specs}),
+                    'reason': 'Tushare enrichment disabled for this run; source minute prices, volume, amount and adjustment factors remain strictly validated.'})
+            self.dependencies[str(path)] = {'path': str(path), 'sha256': sha(path)}
+            self.failure_statuses[str(path)] = 'deferred_performance'
+            for api, params in specs:
+                self.tables[(api, params.get('is_new', 'all'))] = ({}, path)
+            self.active_code = code
+            print('Tushare enrichment deferred for {}'.format(code), flush=True)
+            return
         workers = self.settings['api_workers']
         if not 1 <= workers <= 8:
             raise ValueError('annual API workers must be between 1 and 8')

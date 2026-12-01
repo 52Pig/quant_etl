@@ -16,6 +16,27 @@ from modules.data_source.minute_history.pipeline import (
 
 
 class MinuteHistoryTests(unittest.TestCase):
+    def test_skip_tushare_enrichment_marks_deferred_without_requests(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            job = self.job(root)
+            job.config_path = Path('config/quant_etl.example.toml').resolve()
+            job.paths['annual_cache_dir'] = root/'cache'
+            job.c['annual'] = {'cache_only_apis': [], 'skip_tushare_enrichment': True}
+            job.c['features'].update(sample_daily_apis=['daily'], training_daily_apis=['daily_basic'])
+            provider = AnnualMetadata(job, 2025)
+            provider.daily_apis = ['daily', 'daily_basic']
+            provider.active_code = None
+            job.annual_metadata = provider
+
+            with patch('modules.data_source.minute_history.pipeline.api_request',
+                       side_effect=AssertionError('Tushare request must be skipped')):
+                result, _ = provider.request('daily', {'ts_code': '000001.SZ', 'trade_date': '20250102'})
+
+            self.assertTrue(result['acquisition_error'])
+            self.assertEqual(result['acquisition_status'], 'deferred_performance')
+            self.assertTrue((job.reports/'2025/metadata_failures/enrichment_deferred.json').is_file())
+
     def test_annual_metadata_reuses_failure_status_without_disk_read(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

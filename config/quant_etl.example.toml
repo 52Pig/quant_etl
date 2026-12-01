@@ -70,6 +70,7 @@ max_open_files = 256
 max_workers = 1
 
 [tasks.minute_history.annual]
+skip_tushare_enrichment = true
 cache_only_apis = ["daily", "daily_basic", "moneyflow", "margin_detail", "block_trade", "stk_limit", "namechange", "index_member_all"]
 nonblocking_apis = ["namechange", "stk_limit", "moneyflow", "margin_detail", "block_trade", "daily", "daily_basic", "index_member_all"]
 api_workers = 2

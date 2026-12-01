@@ -111,7 +111,7 @@ daily_basic中的股息率仍属于当日标量，不因移除dividend历史列�
 
 ## 年度发布与差异契约
 
-最终本轮范围：daily/daily_basic连同其他Tushare接口全部cache-only，年度依赖禁止联网；无缓存字段延后/未知，包含前收/估值/量比/市值/股本/换手，已有成功缓存仍可提供局部字段。行情、原始量额和本地因子仍完整转换并验证；不宣称全市场特征齐全。具体取舍与速度证据见性能说明。
+当前2025重跑配置 `annual.skip_tushare_enrichment=true`：逐股完全跳过Tushare查询和本地缓存探测，所有相关字段状态标记 `deferred_performance`，包括前收/估值/量比/市值/股本/换手/资金流/融资融券/涨跌停/名称/行业。行情、原始量额和本地因子仍完整转换并验证；不宣称全市场特征齐全。具体取舍与速度证据见性能说明。关闭该开关后才按cache-only策略复用精确缓存。
 本轮性能取舍：annual.cache_only_apis中的6组非基础特征仅复用本地成功缓存，不主动联网；缺缓存状态deferred_performance，与失败/合法空响应分开。字段/原因和后续补充见[性能说明](plans/issue-3-2025-performance-and-deferred-features.md)。不同股票可能因缓存覆盖而特征不同，消费端须检查状态；不以缺失填0或宣称特征齐全。
 最新授权覆盖此前非阻塞限制：所有Tushare特征接口包括daily/daily_basic/行业，服务失败、空记录、空字段或异常数据都记录为不可用，不阻止源分钟转换，也不使用错误数据。输出i.tushare_status及独立tushare_metadata_gaps.csv追踪逐股票日接口/字段缺口，tushare-missing-data.md动态汇总。日历失败标未认证并继续按源实际日期解析；源因子、原始量价合法性和守恒校验不可豁免。
 可选nonblocking_apis允许namechange、stk_limit、moneyflow、margin_detail、block_trade的有界服务/传输失败；不允许吞掉字段身份/日期不匹配、响应触限等完整性错误。失败独立留证，特征status=request_failed、values为空，不当作成功空数据或0。涨跌停本次不推算：固定10%及仅按市场区分都不足以覆盖历史板块、ST和新股限制规则。
