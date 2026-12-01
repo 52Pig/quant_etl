@@ -45,3 +45,20 @@ daily_basic：本次样本实际返回18列，市盈率pe/pe_ttm、市净率pb�
 5. 删除同义/重复口径字段，只按研究价值选择落盘；高频指标可从已交付分钟序列可复现计算，不无限膨胀i。
 
 本地完整证据位于配置report_dir的feature_coverage.json、feature_catalog.csv、unresolved_features.json；原始响应位于cache_dir。schema与单位见 [数据契约](data-contracts.md)。
+# 2026-12-01：dataMCP清单核验补充
+
+使用用户提供的dataMCP端点进行只读JSON-RPC连接，initialize成功，serverInfo=dataMCP/0.2.19；tools/list返回list_apis、describe_apis、call_api。已取得完整接口目录及本任务9个接口的inputSchema；端点未注册成Codex持久工具，本次通过有界HTTP MCP请求核验，不宣称已全局安装。
+
+call_api要求Accept-Encoding:gzip并按Content-Encoding解压。修正请求头后，daily/daily_basic/moneyflow均返回工具错误40101：该Token已过期；不能据约0.1秒的鉴权错误响应宣称数据查询速度。没有使用该Token继续批量抓取，也没有提交Token。
+
+清单声明单次返回上限：daily/daily_basic/moneyflow/margin_detail 6000、block_trade 1000、stk_limit 7800、namechange 10000、index_member_all 7000；fields是params内字符串数组。所核对的schema未声明limit/offset，不将旧SDK网关的参数假定可迁移到MCP。daily_basic明确建议按交易日取历史；整月跨全市场可能超过单次上限，不能把按月查询数减少当成实际请求数减少或完整性证明。
+
+后续采集必须以该清单中的参数和上限分区，先用有效凭据验证日期/代码过滤、完整性和外部单位，再决定每日全市场或按证券区间；旧网关超时不能归因为Tushare官方接口不可用。现有未提交按月实现尚未通过真实数据验收，不可据此启动全年。
+
+本地核验证据位于report_dir/mcp_interface_review：initialize.json、tools_list.json、list_apis.json、describe_apis.json、sample_verification.json及错误样本；这些是接口/鉴权证据，不是完成的行情数据。
+
+## 2026-12-01：SDK兼容端点有效性复核
+
+使用本地脱敏配置对应的正式凭据，通过兼容SDK HTTP端点完成有界验证：`daily(ts_code=000001.SZ, trade_date=20260930)` 1行约1.6秒成功；同股票2025全年日期区间243行约17.8秒成功。全市场单日`daily`/`daily_basic`请求在15秒上限内超时，不能据此判定凭据或接口不可用。
+
+结论：分钟年度任务不应按全市场逐交易日把Tushare请求作为前置阻塞。优先复用dataset中已核验的历史每日指标；需要Tushare的接口采用按证券日期区间的有界采集或独立归档，严格按MCP清单字段和返回上限校验，不能把超时当作空数据。采集策略变更须先完成小批量速度/完整性验证，再启动全年。

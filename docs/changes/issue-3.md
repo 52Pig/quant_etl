@@ -1,5 +1,17 @@
 # issue #3 变更记录
 
+## 2026-12-01：SDK端点与新凭据复核
+
+- 使用用户提供的凭据和`http://tl.kaixin8.top/tushare/sdk`做有界测试；单股指定日成功约1.6秒，单股2025全年243行成功约17.8秒。
+- 全市场按交易日请求超时，确认此前“按243个交易日×接口”是错误的任务组织方式，而不是Key失效。正式分钟解析不再等待全市场Tushare元数据；优先复用D:\tool\dataset已有历史每日指标，Tushare资金流/融资融券等另行按证券区间归档。
+- 本地报告`reports/minute_history/sdk_endpoint_verification.json`只记录状态/耗时/行数，不含Token；未启动新的全年任务。
+## 2026-12-01：核验用户提供的dataMCP接口清单
+
+- 只读MCP握手及工具发现成功，取到实时接口描述；未修改全局MCP配置，未提交或打印Token。
+- 发现call_api需gzip请求头；修正后daily/daily_basic/moneyflow均报40101 Token过期，无实际数据查询性能结论。
+- 按清单记录接口分别6000/1000/7800等返回上限，以及params.fields数组格式；未声明limit/offset，禁止凭旧SDK网关行为推断MCP通用分页。按月切分不足以证明完整，当前未提交月度采集修改未通过真实全量验收。
+- 更新接口评估，原始描述和鉴权结果仅本地报告保存；无新采集任务或残留诊断进程。凭据失效须有效Token后才能验证此服务的数据通路；接口清单仍可离线作为契约依据。
+
 ## 2026-12-01：实现并启动2025年度处理
 
 - 原因：此前只完成样例，年度入口始终占位，无法满足用户要求正式跑全年。现在同一minute_history/pipeline.py内实现AnnualMetadata、prepare_year、build_year、verify_annual_day、validate_year，未新增业务脚本。
