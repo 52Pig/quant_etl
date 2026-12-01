@@ -111,6 +111,8 @@ daily_basic中的股息率仍属于当日标量，不因移除dividend历史列�
 
 ## 年度发布与差异契约
 
+当前年度依赖按股票全年范围获取，取完一股就转换该股，不再先等待全市场逐日/整月下载。按MCP描述使用ts_code/start_date/end_date/fields；不传未经清单声明的通用分页参数。响应达到接口上限则二分日期区间，超界/单日仍满额时拒绝，不把条数刚好触限的整月响应当完整。元数据内存只保留当前股票；依赖原始响应仍只缓存一份。
+
 全年源证券以ZIP成员为准，不能用当前供应商股票集合筛掉退市/更名/缺指标股票。交易日必须在交易日历且有精确历史因子；缺核心因子、源数据包络错误、源量额守恒失败和价格反算超限均中止，不发布残缺年份。
 
 daily或daily_basic成功批量响应中没有该代码时明确标记缺失：不删行情、不拿最新估值/股本补历史，不把未知字段填0；daily缺前收时pre_close、daily_pct_chg、amplitude_pct为空。验收分别统计missing_daily_metadata、missing_daily_basic。资金流等空响应仍为no_matching_records；大宗同页完全重复记录保留依赖，但i分组status=ambiguous_duplicate_records且values为空，避免重复汇总。

@@ -70,10 +70,8 @@ max_open_files = 256
 max_workers = 1
 
 [tasks.minute_history.annual]
-api_workers = 4
-page_size = 5000
-fallback_page_size = 1000
-max_pages_per_query = 100
+api_workers = 2
+max_partitions_per_query = 100
 max_total_rows = 20000000
 max_memory_bytes = 8589934592
 output_source_multiplier = 4.0
@@ -81,8 +79,15 @@ amount_rounding_tolerance_yuan = "0.0001"
 max_difference_examples = 100
 supplier_difference_policy = "report_source_preserved"
 
-[tasks.minute_history.annual.page_sizes]
-namechange = 1000
+[tasks.minute_history.annual.response_limits]
+daily = 6000
+daily_basic = 6000
+moneyflow = 6000
+margin_detail = 6000
+block_trade = 1000
+stk_limit = 7800
+namechange = 10000
+index_member_all = 7000
 
 [tasks.minute_history.annual.fields]
 daily = "ts_code,trade_date,open,high,low,close,pre_close,vol,amount"
@@ -92,10 +97,10 @@ index_member_all = "ts_code,in_date,out_date,l1_name,l2_name,l3_name"
 
 [tasks.minute_history.features]
 offline = false
-timeout_seconds = 20
-max_attempts = 2
-interval_seconds = 0.5
-backoff_seconds = 2
+timeout_seconds = 90
+max_attempts = 4
+interval_seconds = 1
+backoff_seconds = 3
 max_response_bytes = 16777216
 sample_daily_apis = ["daily", "daily_basic"]
 enrich_training_samples = true

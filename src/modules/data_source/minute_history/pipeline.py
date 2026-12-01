@@ -16,7 +16,7 @@ import urllib.request
 import zipfile
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from decimal import Decimal, localcontext, ROUND_HALF_UP
 from pathlib import Path
 from threading import Event, Lock
@@ -563,69 +563,72 @@ class AnnualMetadata:
         self.cache_job.started = job.started
         job.cancelled = self.cache_job.cancelled = Event()
 
-    def fetch(self, spec, page_size_override=None):
+    def fetch(self, spec):
+        """Use only described parameters; split date intervals at documented caps."""
         api, params = spec
-        size = page_size_override or self.settings.get('page_sizes', {}).get(api, self.settings['page_size'])
-        requested_fields = self.settings.get('fields', {}).get(api, '')
-        if not 1 <= size <= 5000:
-            raise ValueError('annual page size must be between 1 and 5000')
-        fields, indexed, seen, paths = None, {}, set(), []
-        for page in range(self.settings['max_pages_per_query']):
+        cap = self.settings['response_limits'][api]
+        fields = self.settings.get('fields', {}).get(api, '')
+        calls = [0]
+        def partition(query):
             self.job.check()
+            calls[0] += 1
+            if calls[0] > self.settings['max_partitions_per_query']:
+                raise RuntimeError('date partition bound exceeded: ' + api)
             try:
-                wrapped, path = api_request(self.cache_job, api,
-                    dict(params, limit=size, offset=page * size), requested_fields)
+                wrapped, path = api_request(self.cache_job, api, query, fields)
             except RuntimeError as error:
-                fallback = self.settings.get('fallback_page_size', size)
-                if page_size_override is None and 1 <= fallback < size:
-                    print('Retrying annual query with smaller pages: {} {} {}->{}'.format(
-                        api, params, size, fallback), flush=True)
-                    return self.fetch(spec, fallback)
-                raise RuntimeError('annual {} {} failed: {}'.format(api, params, error)) from error
+                raise RuntimeError('annual {} {} failed: {}'.format(api, params['ts_code'], error)) from error
             data = wrapped['response']['data']
-            if fields is None:
-                fields = data['fields']
-            if fields != data['fields'] or len(data['items']) > size:
-                raise ValueError('pagination schema/size changed: ' + api)
-            page_seen = set()
-            for values in data['items']:
-                row = dict(zip(fields, values))
-                code = row.get('ts_code')
-                if not isinstance(code, str) or not CODE.fullmatch(code):
-                    raise ValueError('invalid bulk security identity: ' + api)
-                if 'trade_date' in params and row.get('trade_date') != params['trade_date']:
-                    raise ValueError('bulk date filter ignored: ' + api)
-                identity = json_text(values) if api in ('block_trade', 'namechange', 'index_member_all') else code
-                if identity in seen or (identity in page_seen and api != 'block_trade'):
-                    raise ValueError('duplicate/repeated pagination row: ' + api)
-                page_seen.add(identity)
-                indexed.setdefault(code, []).append(values)
-            seen.update(page_seen)
-            paths.append({'path': str(path), 'sha256': sha(path)})
-            if len(data['items']) < size:
-                break
-        else:
-            raise RuntimeError('annual pagination page bound exceeded: ' + api)
-        key = (api, params.get('trade_date', params.get('is_new', 'all')))
+            rows = api_rows(wrapped)
+            if len(rows) > cap:
+                raise ValueError('documented response limit exceeded: ' + api)
+            for row in rows:
+                if row.get('ts_code') != params['ts_code']:
+                    raise ValueError('security filter ignored: ' + api)
+                if api in self.daily_apis:
+                    day = row.get('trade_date', '')
+                    if not query['start_date'] <= day <= query['end_date']:
+                        raise ValueError('date filter ignored: ' + api)
+            with self.lock:
+                self.dependencies[str(path)] = {'path': str(path), 'sha256': sha(path)}
+                self.completed += 1
+                progress = {'phase': 'fetching_security_metadata', 'year': self.year,
+                    'pid': os.getpid(), 'code': params['ts_code'], 'last_api': api,
+                    'requests_completed': self.completed, 'rows': self.row_count,
+                    'working_set_bytes': working_set_bytes()}
+                save(self.job.reports / str(self.year) / 'metadata_progress.json', progress)
+            if len(rows) == cap:
+                start, end = query.get('start_date'), query.get('end_date')
+                if not start or not end or start >= end:
+                    raise RuntimeError('possible truncation without splittable date range: ' + api)
+                first = datetime.strptime(start, '%Y%m%d')
+                last = datetime.strptime(end, '%Y%m%d')
+                middle = first + (last - first) // 2
+                next_day = middle + timedelta(days=1)
+                left, left_path = partition(dict(query, end_date=middle.strftime('%Y%m%d')))
+                right, _ = partition(dict(query, start_date=next_day.strftime('%Y%m%d')))
+                return left + right, left_path
+            return rows, path
+        rows, path = partition(params)
+        indexed, seen = {}, set()
+        for row in rows:
+            key = row.get('trade_date', 'all') if api in self.daily_apis else 'all'
+            if api in self.daily_apis and api != 'block_trade':
+                if key in seen:
+                    raise ValueError('duplicate daily security key: ' + api)
+                seen.add(key)
+            indexed.setdefault(key, []).append(row)
         with self.lock:
-            self.completed += 1
-            self.row_count += len(seen)
+            self.row_count += len(rows)
             if (self.row_count > self.settings['max_total_rows'] or
                     working_set_bytes() > self.settings['max_memory_bytes']):
                 raise RuntimeError('annual metadata memory/row budget exceeded')
-            for evidence in paths:
-                self.dependencies[evidence['path']] = evidence
-            progress = {'phase': 'preparing_metadata', 'queries_completed': self.completed,
-                'queries_total': self.total_queries, 'rows': self.row_count,
-                'last_api': api, 'last_params': params, 'pid': os.getpid(),
-                'working_set_bytes': working_set_bytes()}
-            save(self.job.reports / str(self.year) / 'progress.json', progress)
-            print('Annual metadata {}/{}: {} {} rows={}'.format(
-                self.completed, self.total_queries, api, params, len(seen)), flush=True)
-        return key, (fields, indexed, paths[0]['path'])
+        return (api, params.get('is_new', 'all')), (indexed, path)
 
     def prepare(self):
         self.job.check()
+        self.daily_apis = list(dict.fromkeys(self.job.c['features']['sample_daily_apis'] +
+                                           self.job.c['features']['training_daily_apis']))
         wrapped, path = api_request(self.cache_job, 'trade_cal', {
             'exchange': 'SSE', 'start_date': str(self.year)+'0101', 'end_date': str(self.year)+'1231'})
         rows = api_rows(wrapped)
@@ -635,15 +638,29 @@ class AnnualMetadata:
             raise ValueError('invalid annual trading calendar')
         self.dates = sorted(calendar)
         self.dependencies[str(path)] = {'path': str(path), 'sha256': sha(path)}
-        apis = list(dict.fromkeys(self.job.c['features']['sample_daily_apis'] +
-                                 self.job.c['features']['training_daily_apis']))
-        specs = [(api, {'trade_date': date}) for date in self.dates for api in apis]
-        specs += [('namechange', {}), ('index_member_all', {'is_new': 'Y'}),
-                  ('index_member_all', {'is_new': 'N'})]
-        self.total_queries = len(specs)
+        self.active_code = None
+        self.total_queries = 0
+        manifest = {'year': self.year, 'status': 'calendar_prepared_security_metadata_on_demand',
+            'dates': self.dates, 'queries': self.completed, 'rows': self.row_count,
+            'dependencies': list(self.dependencies.values()),
+            'acquisition': 'single_security_year_documented_date_splitting',
+            'historical_revisions_certified': False}
+        save(self.job.reports / str(self.year) / 'metadata_manifest.json', manifest)
+        return manifest
+
+    def ensure_code(self, code):
+        if self.active_code == code:
+            return
+        specs = [(api, {'ts_code': code, 'start_date': str(self.year)+'0101',
+                         'end_date': str(self.year)+'1231'}) for api in self.daily_apis]
+        specs += [('namechange', {'ts_code': code}),
+                  ('index_member_all', {'ts_code': code, 'is_new': 'Y'}),
+                  ('index_member_all', {'ts_code': code, 'is_new': 'N'})]
         workers = self.settings['api_workers']
         if not 1 <= workers <= 8:
             raise ValueError('annual API workers must be between 1 and 8')
+        self.total_queries += len(specs)
+        self.tables.clear()  # Only the current security's metadata lives in memory.
         with ThreadPoolExecutor(max_workers=workers) as pool:
             try:
                 for key, table in pool.map(self.fetch, specs):
@@ -651,21 +668,20 @@ class AnnualMetadata:
             except BaseException:
                 self.job.cancelled.set()
                 raise
-        manifest = {'year': self.year, 'status': 'annual_metadata_prepared',
-            'dates': self.dates, 'queries': self.completed, 'rows': self.row_count,
-            'dependencies': list(self.dependencies.values()),
-            'pagination': 'offset_limit_exact_duplicate_and_filter_checks',
-            'historical_revisions_certified': False}
-        save(self.job.reports / str(self.year) / 'metadata_manifest.json', manifest)
-        return manifest
+        self.active_code = code
+        print('Annual security metadata ready: {} requests={} rows={}'.format(
+            code, self.completed, self.row_count), flush=True)
 
     def request(self, api, params):
-        code = params['ts_code']
-        key = (api, params.get('trade_date', params.get('is_new', 'all')))
+        self.ensure_code(params['ts_code'])
+        key = (api, params.get('is_new', 'all'))
         if key not in self.tables:
             raise ValueError('annual metadata query was not prepared: ' + str(key))
-        fields, indexed, path = self.tables[key]
-        return {'response': {'data': {'fields': fields, 'items': indexed.get(code, [])}}}, Path(path)
+        indexed, path = self.tables[key]
+        rows = indexed.get(params.get('trade_date', 'all'), [])
+        fields = list(rows[0]) if rows else []
+        return {'response': {'data': {'fields': fields,
+                'items': [[r.get(k) for k in fields] for r in rows]}}}, Path(path)
 
 
 def prepare_year(job, year):

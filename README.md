@@ -146,7 +146,7 @@ requirements.txt
 入口为 `python -m modules minute-history`，先运行prepare-factors生成最新adj映射，再运行sample/validate；另支持inventory、features和budget。
 配置位于 tasks.minute_history，共享 token 与服务地址只留本地 credentials。
 先执行 [运行手册](docs/tasks/data_source/minute_history/runbook.md) 的步骤，审阅缺锚点、接口/字段覆盖及量额对照报告。
-年度入口已实现：`python -m modules minute-history build --year 2025 --supervise`自动准备批量元数据、解析、源算术核验及读回发布；`validate-year --year 2025`核验已发布年份。运行状态以report_dir/YYYY/progress.json和execution.json为准，测试通过不代表首次全年已完成。
+年度入口已实现：`python -m modules minute-history build --year 2025 --supervise`按股票取全年依赖、逐股解析、源算术核验及读回发布；`validate-year --year 2025`核验已发布年份。不再等待全市场元数据全部下载。行情进度看report_dir/YYYY/progress.json，请求进度看metadata_progress.json，进程身份看execution.json；测试通过不代表首次全年已完成。
 
 按用户最新指定两步流程：prepare-factors读取最新截面及历史末条生成latest_adj_factor.json，解析时以daily_adj/latest_adj乘价格，offset固定0；不依赖公司行为。2025全部5,748只股票均匹配最新映射。容器i/d、11列分钟顺序和hs_quant_base_YYYYMMDD.json命名保持；日线供应商差异单列CSV，full_year_source_pass与provider_parity_pass分开报告，绝不改源量额凑齐。完整操作及停止方法见分钟任务运行手册。
 

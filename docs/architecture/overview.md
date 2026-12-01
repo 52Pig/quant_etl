@@ -18,7 +18,7 @@ flowchart LR
     Z[只读年度ZIP] --> S[sample: 逐证券流式读取]
     A[历史因子与固定锚点] --> L[prepare-factors: 最新adj映射和来源清单]
     L --> S
-    C --> Y[AnnualMetadata: 全年日历/分页日指标/历史名称和行业]
+    C --> Y[AnnualMetadata: 日历与按股全年日指标/历史名称和行业]
     Y --> YC[dataset独立依赖压缩缓存]
     YC --> BLD[build_year: ZIP按股票和日期流式读取]
     L --> BLD
@@ -42,7 +42,7 @@ flowchart LR
 调用：`modules.cli.main → minute_history.main → Job(TOML) → inventory / features / sample / validate_sample`。
 prepare_factors生成最新adj映射及哈希来源清单；sample调用read_days、factor_series、daily_metadata、legacy_record与legacy_transform_record；validate_sample独立读取源CSV、历史因子和映射验算比值与回放，不请求公司行为。
 API请求统一 api_request，稳定请求键缓存、超时/有界退避、秘密不进入缓存键。
-年度调用：main(--supervise)→子进程build_year→AnnualMetadata.prepare/fetch→daily_metadata/legacy_record→verify_annual_day→validate_year→原子发布；supervisor有归属记录和硬超时终止树。年度依赖只保留原始API缓存、内存索引和一份临时行情，不建立第二份持久中间数据。供应商差异按明确配置block或report_source_preserved处理；缺非核心元数据保留股票并标未知，源价格/量额转换错误仍必须阻止发布。
+年度调用：main(--supervise)→子进程build_year→AnnualMetadata.prepare(日历)→按股ensure_code/fetch(全年依赖)→daily_metadata/legacy_record→verify_annual_day→validate_year→原子发布；到达接口上限按实际日期二分，不使用通用limit/offset。supervisor有归属记录和硬超时终止树。依赖只存原始API缓存，内存只索引当前一只股票，年度只写一份staging行情。供应商差异按block或report_source_preserved处理；缺非核心元数据保留股票并标未知，源量价转换错误阻止发布。
 
 本项目是可扩展的本地量化数据处理工具集。按 `src/modules/<业务领域>/<任务>/` 划分任务，每个小任务有一个主处理脚本。统一入口负责分发，任务负责业务规则；配置、测试、数据产物各自独立。
 

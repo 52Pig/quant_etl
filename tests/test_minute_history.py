@@ -16,63 +16,63 @@ from modules.data_source.minute_history.pipeline import (
 
 
 class MinuteHistoryTests(unittest.TestCase):
-    def test_annual_timeout_fallback_has_a_single_smaller_page_attempt(self):
+    def test_annual_date_partition_respects_cap_and_exact_filters(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             job = self.job(root)
             job.config_path = Path('config/quant_etl.example.toml').resolve()
             job.paths['annual_cache_dir'] = root/'cache'
-            job.c['annual'] = {'page_size':2,'fallback_page_size':1,'max_pages_per_query':3,
+            job.c['annual'] = {'response_limits':{'daily':2},'max_partitions_per_query':5,
                               'max_total_rows':10,'max_memory_bytes':2**40}
             provider = AnnualMetadata(job,2025)
-            provider.total_queries = 1
+            provider.daily_apis = ['daily']
             path = root/'response'
             path.write_text('response')
             calls = []
             def response(_job,api,params,fields=''):
-                calls.append((params['limit'],params['offset']))
-                if params['limit'] == 2:
-                    raise RuntimeError('bounded timeout')
-                rows = [['000001.SZ','20250102']] if params['offset']==0 else []
+                calls.append(dict(params))
+                rows = [['000001.SZ','20250102'],['000001.SZ','20250103']]
+                rows = [r for r in rows if params['start_date']<=r[1]<=params['end_date']]
                 return {'response':{'data':{'fields':['ts_code','trade_date'],'items':rows}}},path
             with patch('modules.data_source.minute_history.pipeline.api_request',side_effect=response):
-                _,table = provider.fetch(('daily',{'trade_date':'20250102'}))
-            self.assertEqual(calls,[(2,0),(1,0),(1,1)])
-            self.assertEqual(len(table[1]),1)
-            with patch('modules.data_source.minute_history.pipeline.api_request',side_effect=RuntimeError('timeout')) as mocked:
-                with self.assertRaisesRegex(RuntimeError,'annual daily'):
-                    provider.fetch(('daily',{'trade_date':'20250102'}))
-                self.assertEqual(mocked.call_count,2)
+                key,table = provider.fetch(('daily',{'ts_code':'000001.SZ',
+                                                       'start_date':'20250102','end_date':'20250103'}))
+            self.assertEqual(len(calls),3)
+            self.assertTrue(all('offset' not in c and 'limit' not in c for c in calls))
+            self.assertEqual(set(table[0]),{'20250102','20250103'})
+            provider.tables[key] = table
+            provider.active_code = '000001.SZ'
+            wrapped,_ = provider.request('daily',{'ts_code':'000001.SZ','trade_date':'20250102'})
+            self.assertEqual(len(wrapped['response']['data']['items']),1)
+            with patch('modules.data_source.minute_history.pipeline.api_request',side_effect=RuntimeError('timeout')) as m:
+                with self.assertRaisesRegex(RuntimeError,'timeout'):
+                    provider.fetch(('daily',{'ts_code':'000001.SZ','start_date':'20250102','end_date':'20250103'}))
+                self.assertEqual(m.call_count,1)
 
-    def test_annual_pagination_repeated_page_and_date_filter(self):
+    def test_annual_partition_rejects_wrong_identity_date_and_unbounded_cap(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             job = self.job(root)
             job.config_path = Path('config/quant_etl.example.toml').resolve()
-            job.paths['annual_cache_dir'] = root / 'cache'
-            job.c['annual'] = {'page_size': 2, 'max_pages_per_query': 2,
-                'max_total_rows': 10, 'max_memory_bytes': 2**40}
-            provider = AnnualMetadata(job, 2025)
-            provider.total_queries = 1
-            path = root / 'response'
+            job.paths['annual_cache_dir'] = root/'cache'
+            job.c['annual'] = {'response_limits':{'daily':2},'max_partitions_per_query':3,
+                              'max_total_rows':10,'max_memory_bytes':2**40}
+            provider = AnnualMetadata(job,2025)
+            provider.daily_apis = ['daily']
+            path = root/'response'
             path.write_text('response')
-            first = [['000001.SZ','20250102',1],['000002.SZ','20250102',2]]
-            last = [['000004.SZ','20250102',3]]
-            def response(_job, api, params, fields=''):
-                return {'response': {'data': {'fields': ['ts_code','trade_date','close'],
-                    'items': first if params['offset'] == 0 else last}}}, path
-            with patch('modules.data_source.minute_history.pipeline.api_request', side_effect=response):
-                key, table = provider.fetch(('daily', {'trade_date':'20250102'}))
-                self.assertEqual(len(table[1]), 3)
-                provider.tables[key] = table
-                wrapped, _ = provider.request('daily', {'ts_code':'000004.SZ','trade_date':'20250102'})
-                self.assertEqual(wrapped['response']['data']['items'], last)
-                last[:] = first[:1]
-                with self.assertRaisesRegex(ValueError, 'repeated pagination'):
-                    provider.fetch(('daily', {'trade_date':'20250102'}))
-                first[0][1] = '20250103'
-                with self.assertRaisesRegex(ValueError, 'date filter ignored'):
-                    provider.fetch(('daily', {'trade_date':'20250102'}))
+            wrapped = {'response':{'data':{'fields':['ts_code','trade_date'],
+                                           'items':[['000002.SZ','20250102']]}}}
+            query = ('daily',{'ts_code':'000001.SZ','start_date':'20250102','end_date':'20250102'})
+            with patch('modules.data_source.minute_history.pipeline.api_request',return_value=(wrapped,path)):
+                with self.assertRaisesRegex(ValueError,'security filter ignored'):
+                    provider.fetch(query)
+                wrapped['response']['data']['items'] = [['000001.SZ','20250103']]
+                with self.assertRaisesRegex(ValueError,'date filter ignored'):
+                    provider.fetch(query)
+                wrapped['response']['data']['items'] = [['000001.SZ','20250102']]*2
+                with self.assertRaisesRegex(RuntimeError,'possible truncation'):
+                    provider.fetch(query)
 
     def test_annual_build_publish_validate_and_tamper(self):
         with tempfile.TemporaryDirectory() as directory:
