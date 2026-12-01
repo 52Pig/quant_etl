@@ -1,6 +1,6 @@
 # quant_etl
 
-量化数据处理项目。按“业务领域 / 任务”组织模块，每个小任务保留一个主处理脚本；统一命令入口、统一配置，保留可追踪的数据校验与任务变更记录。
+量化数据处理项目。按“业务领域 / 任务”组织模块，每个小任务保留一个主处理脚本；统一命令入口、统一 TOML 配置，保留可追踪的数据校验与任务变更记录。
 
 当前模块：`src/modules/data_source/adjustment_factor/pipeline.py`。它把历史基准 CSV 与后续每日快照 ZIP 合并为每只证券一个历史复权因子 CSV，支持新增证券和同日冲突检查。处理过程只读本地源数据，不依赖在线行情接口。
 
@@ -22,7 +22,7 @@
 
 - Python 3.9 或以上；Git；有权限访问本私有仓库的 GitHub 账号。
 - 以下部署命令以 Windows PowerShell 为准，在项目根目录执行。路径包含空格时加引号。
-- 当前业务代码和测试仅依赖 Python 标准库，无需安装 pandas、Tushare 或数据库。
+- Python 3.11+ 使用标准库 tomllib；Python 3.9/3.10 自动安装 tomli。无需安装 pandas、Tushare 或数据库。
 - `pyproject.toml` 是包元数据与依赖声明的唯一来源；`requirements.txt` 通过 `-e .` 安装本项目，不重复维护另一份第三方依赖列表。
 - 构建后端是 setuptools，首次安装需要下载构建工具；安装完成后，本数据任务可以离线运行。CI 配置覆盖 Windows / Python 3.9、3.13，实际 CI 结果以 GitHub Actions 为准。
 
@@ -54,13 +54,13 @@ python -m venv .venv
 仅第一次安装时复制脱敏模板：
 
 ```powershell
-if (-not (Test-Path config\quant_etl.json)) {
-    Copy-Item config\quant_etl.example.json config\quant_etl.json
+if (-not (Test-Path config\quant_etl.toml)) {
+    Copy-Item config\quant_etl.example.toml config\quant_etl.toml
 }
-notepad config\quant_etl.json
+notepad config\quant_etl.toml
 ```
 
-模板中有示例路径，必须按机器实际位置确认或修改。正式文件被 Git 忽略；模板与正式文件保持相同结构，模板中的密码、token 留空。
+TOML 支持注释和任务分段；Windows 路径推荐使用单引号原样字符串，日期用带引号的 YYYYMMDD 字符串。模板中有示例路径，必须按机器实际位置确认或修改。正式文件被 Git 忽略；模板与正式文件保持相同结构，模板中的密码、token 留空。
 
 本任务配置段是 `tasks.adjustment_factors`：
 
@@ -92,14 +92,14 @@ notepad config\quant_etl.json
 ## 5. 执行与验收
 
 ```powershell
-.\.venv\Scripts\python.exe -m modules adjustment-factors build --config config\quant_etl.json
+.\.venv\Scripts\python.exe -m modules adjustment-factors build --config config\quant_etl.toml
 if ($LASTEXITCODE -ne 0) { throw "构建失败，请检查日志" }
 
-.\.venv\Scripts\python.exe -m modules adjustment-factors validate --config config\quant_etl.json
+.\.venv\Scripts\python.exe -m modules adjustment-factors validate --config config\quant_etl.toml
 if ($LASTEXITCODE -ne 0) { throw "校验失败，请检查输出" }
 ```
 
-安装后也可用 `.\.venv\Scripts\quant-etl.exe adjustment-factors build --config config\quant_etl.json`。两个入口调用相同任务模块。
+安装后也可用 `.\.venv\Scripts\quant-etl.exe adjustment-factors build --config config\quant_etl.toml`。两个入口调用相同任务模块。
 
 输出目录包含 `<证券代码>.csv` 和 `manifest.json`。CSV 列固定为 `code,date,adj_factor`，按日期排序且唯一，证券文件名保留交易所后缀，例如 `000001.SZ.csv`。
 
@@ -123,8 +123,8 @@ src/modules/
     └── adjustment_factor/
         └── pipeline.py
 config/
-├── quant_etl.example.json    # 提交到 Git
-└── quant_etl.json            # 仅本地
+├── quant_etl.example.toml    # 提交到 Git
+└── quant_etl.toml            # 仅本地
 tests/
 docs/
 └── changes/issue-1.md

@@ -1,4 +1,4 @@
-"""Build and validate per-security adjustment factors from one JSON configuration."""
+"""Build and validate per-security adjustment factors from one TOML configuration."""
 
 import argparse
 import csv
@@ -16,6 +16,11 @@ from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Dict, Iterable, Iterator, List, Optional, Tuple
+
+try:
+    import tomllib
+except ModuleNotFoundError:  # Python 3.9/3.10
+    import tomli as tomllib
 
 
 @dataclass(frozen=True)
@@ -207,8 +212,9 @@ def write_factor_csv(path: Path, rows: Iterable[FactorRow], encoding: str) -> Tu
 
 
 def load_config(path: Path) -> AdjustmentFactorConfig:
-    raw = json.loads(path.read_text(encoding="utf-8"))
-    task = raw["tasks"]["adjustment_factors"] if "tasks" in raw else raw
+    with path.open("rb") as source:
+        raw = tomllib.load(source)
+    task = raw["tasks"]["adjustment_factors"]
     paths = task["paths"]
     factor_settings = task["adjustment_factors"]
     credentials = raw.get("credentials", {})
@@ -418,7 +424,7 @@ def validate(output: Path, expected_end: str = "", encoding: str = "utf-8") -> d
 def parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser(prog="quant-etl adjustment-factors")
     commands = root.add_subparsers(dest="command", required=True)
-    default_config = Path(__file__).resolve().parents[4] / "config" / "quant_etl.json"
+    default_config = Path(__file__).resolve().parents[4] / "config" / "quant_etl.toml"
     build_command = commands.add_parser("build")
     build_command.add_argument("--config", type=Path, default=default_config)
     validate_command = commands.add_parser("validate")

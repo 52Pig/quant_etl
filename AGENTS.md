@@ -6,9 +6,9 @@
   script for small tasks. Register its `main(argv)` in `modules.cli.TASKS`.
   Keep business rules out of the shared CLI. Extract helpers only when multiple
   actual tasks need them.
-- Maintain one local `config/quant_etl.json`: task settings under `tasks.<name>`
+- Maintain one local `config/quant_etl.toml`: task settings under `tasks.<name>`
   and shared credentials at the root. Commit only the structurally matching
-  `config/quant_etl.example.json`, with secrets empty.
+  `config/quant_etl.example.toml`, with secrets empty.
 - Declare runtime dependencies once in `pyproject.toml`; `requirements.txt`
   installs this project. Do not add unused third-party libraries.
 

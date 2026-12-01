@@ -6,7 +6,7 @@ import zipfile
 from pathlib import Path
 
 from modules.data_source.adjustment_factor.pipeline import AdjustmentFactorConfig, build, validate
-from modules.data_source.adjustment_factor.pipeline import _insert, load_config
+from modules.data_source.adjustment_factor.pipeline import _insert, load_config, tomllib
 from modules.cli import main
 
 
@@ -30,6 +30,26 @@ def write_snapshot(root, date, rows, month=None):
 
 
 class BuildTest(unittest.TestCase):
+    def test_toml_literal_windows_paths_comments_and_credentials(self):
+        template = Path(__file__).resolve().parents[1] / "config" / "quant_etl.example.toml"
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "settings.toml"
+            text = template.read_text(encoding="utf-8")
+            text = text.replace('tushare_token = ""', 'tushare_token = "test-local-secret"')
+            path.write_text(text, encoding="utf-8")
+            config = load_config(path)
+            self.assertEqual(str(config.output_dir),
+                             str(Path(r"D:\BaiduNetdiskDownload\复权\历史全量复权因子")))
+            self.assertEqual(config.tushare_token, "test-local-secret")
+            self.assertEqual(config.snapshot_end, "20261130")
+
+    def test_invalid_toml_fails_before_processing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "invalid.toml"
+            path.write_text("[tasks\n", encoding="utf-8")
+            with self.assertRaises(tomllib.TOMLDecodeError):
+                load_config(path)
+
     def test_build_honors_configured_patterns_and_encodings(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -89,9 +109,13 @@ class BuildTest(unittest.TestCase):
                               "progress_every_snapshots": 10,
                               "progress_every_files": 10},
             }
-            config_path = root / "config.json"
-            config_path.write_text(json.dumps({"tasks": {"adjustment_factors": settings}}),
-                                   encoding="utf-8")
+            config_path = root / "config.toml"
+            lines = ["# TOML supports comments and literal Windows paths"]
+            for section, values in settings.items():
+                lines.append("[tasks.adjustment_factors.{}]".format(section))
+                lines.extend("{} = {}".format(key, json.dumps(value))
+                             for key, value in values.items())
+            config_path.write_text("\n".join(lines), encoding="utf-8")
             self.assertEqual(load_config(config_path).output_dir, output)
             self.assertEqual(main(["validate-adjustment-factors", "--config",
                                    str(config_path)]), 0)

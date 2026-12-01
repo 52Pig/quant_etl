@@ -5,7 +5,7 @@
 ## 1. 执行前检查
 
 1. 确认已安装当前分支代码；`.venv/Scripts/python.exe -m pip check` 无冲突。
-2. 确认 `config/quant_etl.json` 存在，输入路径可读，编码和日期范围正确。
+2. 确认 `config/quant_etl.toml` 存在，输入路径可读，编码和日期范围正确。
 3. 构建时输出目录必须不存在；单纯校验已有数据则不要执行 build。
 4. 检查磁盘空间，同一目标只启动一个构建进程。
 5. 不要把真实配置、市场数据、日志或 manifest 提交 Git。
@@ -15,7 +15,7 @@
 ## 2. 构建
 
 ```powershell
-.\.venv\Scripts\python.exe -m modules adjustment-factors build --config config\quant_etl.json
+.\.venv\Scripts\python.exe -m modules adjustment-factors build --config config\quant_etl.toml
 if ($LASTEXITCODE -ne 0) { throw "构建失败" }
 ```
 
@@ -26,7 +26,7 @@ if ($LASTEXITCODE -ne 0) { throw "构建失败" }
 ## 3. 独立验收
 
 ```powershell
-.\.venv\Scripts\python.exe -m modules adjustment-factors validate --config config\quant_etl.json
+.\.venv\Scripts\python.exe -m modules adjustment-factors validate --config config\quant_etl.toml
 if ($LASTEXITCODE -ne 0) { throw "输出校验失败" }
 ```
 
@@ -41,7 +41,7 @@ if ($LASTEXITCODE -ne 0) { throw "输出校验失败" }
 需要保存日志时，只记录控制台输出，不打印整个正式配置：
 
 ```powershell
-.\.venv\Scripts\python.exe -u -m modules adjustment-factors build --config config\quant_etl.json *> run.log
+.\.venv\Scripts\python.exe -u -m modules adjustment-factors build --config config\quant_etl.toml *> run.log
 if ($LASTEXITCODE -ne 0) { throw "构建失败，见 run.log" }
 ```
 
@@ -66,11 +66,11 @@ staging 与正式目录是同一父目录下的兄弟路径，后缀为 .staging
 ## 6. 不安装项目的源码入口
 
 ```powershell
-python src\modules\data_source\adjustment_factor\pipeline.py build --config config\quant_etl.json
-python src\modules\data_source\adjustment_factor\pipeline.py validate --config config\quant_etl.json
+python src\modules\data_source\adjustment_factor\pipeline.py build --config config\quant_etl.toml
+python src\modules\data_source\adjustment_factor\pipeline.py validate --config config\quant_etl.toml
 ```
 
-该方式只用标准库，可用于尚未安装构建工具的机器。项目开发与 CI 仍推荐 README 的 requirements 安装路径。
+Python 3.11+ 的该入口只需标准库；Python 3.9/3.10 需先安装 requirements 中的 tomli 依赖。项目开发与 CI 仍推荐 README 的 requirements 安装路径。
 
 ## 7. 记录执行结果
 

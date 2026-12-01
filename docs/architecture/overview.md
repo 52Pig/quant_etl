@@ -4,7 +4,7 @@
 
 本项目是可扩展的本地量化数据处理工具集。按 `src/modules/<业务领域>/<任务>/` 划分任务，每个小任务有一个主处理脚本。统一入口负责分发，任务负责业务规则；配置、测试、数据产物各自独立。
 
-当前只有 `data_source/adjustment_factor`。不引入尚无实际需求的调度服务、数据库、消息队列或通用 ETL 框架。业务处理只用标准库，安装信息与将来的运行依赖以 `pyproject.toml` 为准。
+当前只有 `data_source/adjustment_factor`。不引入尚无实际需求的调度服务、数据库、消息队列或通用 ETL 框架。业务处理使用标准库及低版本 Python 的 TOML 解析兼容库，安装信息与将来的运行依赖以 `pyproject.toml` 为准。
 
 ## 2. 模块划分
 
@@ -13,8 +13,8 @@
 | `src/modules/__main__.py` | python -m modules 入口 |
 | `src/modules/cli.py` | TASKS 注册表、旧命令映射、任务分发 |
 | `src/modules/data_source/adjustment_factor/pipeline.py` | 本任务配置解析、读取、合并、校验和发布 |
-| `config/quant_etl.json` | 唯一本地配置；按 tasks 分段，共享凭据在根节点 |
-| `config/quant_etl.example.json` | 与本地同结构的脱敏模板 |
+| `config/quant_etl.toml` | 唯一本地配置；按 tasks 分段，共享凭据在根节点 |
+| `config/quant_etl.example.toml` | 与本地同结构的脱敏模板 |
 | `tests/` | 独立任务测试与入口测试 |
 | `CHANGELOG.md` | 面向版本的变更摘要 |
 | `docs/changes/issue-1.md` | 本任务实现与验证记录 |
@@ -25,7 +25,7 @@
 
 ```mermaid
 flowchart TD
-    C["唯一配置 quant_etl.json"] -. "路径、日期、编码、执行参数" .-> L["load_config"]
+    C["唯一配置 quant_etl.toml"] -. "路径、日期、编码、执行参数" .-> L["load_config"]
     B["历史基准 CSV"] --> R["read_baseline：逐行校验、证券归属"]
     Z["每日快照 ZIP"] --> S["select_snapshot_archives：日期范围及重复归档选择"]
     S --> T["read_snapshot：CRC、解码、日期与因子检查"]
@@ -85,9 +85,9 @@ flowchart TD
 
 `credentials` 为共享配置节点。当前离线复权任务不调用 Tushare，token 可以为空，且不写入 manifest。相对数据路径按工作目录解析，部署建议使用绝对路径。
 
-旧版扁平配置与旧命令名保留兼容映射；新的文档统一使用任务命名空间。包安装与命令分发不要求加载其他任务的业务实现。
+配置统一使用 TOML 的 tasks 分段，不再读取 JSON 配置；旧命令名仍保留兼容映射。新的文档统一使用任务命名空间。包安装与命令分发不要求加载其他任务的业务实现。
 
-`requirements.txt` 安装本项目；`pyproject.toml` 显式声明运行依赖为空、Python 版本与 setuptools 构建后端。测试也使用标准库，当前不需要额外的开发依赖文件。
+`requirements.txt` 安装本项目；`pyproject.toml` 声明 Python 3.9/3.10 的 tomli 条件依赖、Python 版本与 setuptools 构建后端。测试使用 unittest 标准库，当前不需要额外的开发依赖文件。
 
 ## 6. 生命周期与运行限制
 

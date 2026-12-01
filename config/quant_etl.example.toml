@@ -1,0 +1,26 @@
+# 唯一配置文件：本地复制为 quant_etl.toml，正式凭据不要提交。
+# Windows 路径使用单引号，反斜杠无需转义。相对路径按工作目录解析。
+[tasks.adjustment_factors.paths]
+baseline_dir = 'D:\BaiduNetdiskDownload\复权\复权因子-8月24\复权因子'
+snapshot_root = 'D:\BaiduNetdiskDownload\复权\复权因子'
+output_dir = 'D:\BaiduNetdiskDownload\复权\历史全量复权因子'
+
+[tasks.adjustment_factors.adjustment_factors]
+# 日期必须带引号，使用 YYYYMMDD；截止日必须有对应快照。
+baseline_cutoff = "20250822"
+snapshot_end = "20261130"
+encoding = "utf-8"
+baseline_encoding = "utf-8-sig"
+snapshot_encoding = "gb18030"
+baseline_pattern = "*.csv"
+snapshot_pattern = "*.zip"
+
+[tasks.adjustment_factors.execution]
+# 构建循环的协作式超时（秒），并非单次 I/O 的硬超时。
+max_runtime_seconds = 3600
+progress_every_snapshots = 50
+progress_every_files = 500
+
+[credentials]
+# 当前离线任务不调用 Tushare，可留空；example 永远不填真实 token。
+tushare_token = ""

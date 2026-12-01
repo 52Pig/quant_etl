@@ -54,7 +54,7 @@
 - 不修改业务处理函数，不更改输入/输出 schema，不增加配置文件。
 - 不重刷正式数据，不改变已有 CSV 或 manifest。
 - 首次安装需要支持 PEP 660 的 pip；README 明确先升级 pip。
-- 项目运行与测试仍只使用 Python 标准库，第三方构建后端由安装工具处理。
+- 当时项目运行与测试只使用 Python 标准库；之后的 TOML 迁移增加低版本 Python 条件依赖，见后续记录。
 - 本次创建的 .venv 是本项目运行环境，并非行情中间数据，不提交 Git。
 
 ## 4. 本次实际验证
@@ -101,3 +101,14 @@ git log --oneline --grep="Refs #1"
 - 已同步修正文档链接；此前变更表中的旧路径描述当时的历史位置，并非当前入口。
 - 本次只调整文档、命名约定及索引，不修改配置、处理逻辑和市场数据。
 - 验证：提交前检查全部 Markdown 本地链接、代码围栏、旧路径引用和 Git 差异格式。
+
+## 8. 唯一配置迁移至 TOML（2026-12-01）
+
+- 原因：配置由人维护，需要注释、清晰任务分段及 Windows 路径表达。
+- 修改：pipeline.load_config 使用 tomllib，Python 3.9/3.10 使用 tomli；唯一正式配置为 config/quant_etl.toml，远端模板为 quant_etl.example.toml。
+- 参数结构与数值不变，本地秘密不输出、不提交；原 JSON 在逐值核对成功后删除，避免维护两份正式配置。
+- pyproject.toml 新增 tomli 条件依赖，requirements 仍引用项目，不重复声明版本。
+- 全部使用说明和测试改为 TOML；manifest.json 及控制台 JSON 保持原契约。
+- 不重建、不改动正式市场数据。JSON 配置不再兼容；部署者应迁移现有配置并重新安装 requirements。
+- 验证：提交前执行全量测试、配置逐值与脱敏结构核对、依赖/入口、文档链接和 Git 差异检查。实际结果见本次提交说明。
+- 本次 Python 3.9.6 虚拟环境 requirements 安装与 pip check 通过；15 项测试覆盖原有行为及 TOML 注释、Windows 原样路径、凭据加载、非法格式拒绝。已完成原 JSON/TOML 全字段逐值核对及脱敏模板一致性检查。

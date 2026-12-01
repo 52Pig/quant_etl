@@ -12,23 +12,23 @@ class TaskDispatchTest(unittest.TestCase):
     def test_task_default_config_resolves_to_project_config(self):
         project = Path(__file__).resolve().parents[1]
         self.assertEqual(task_parser().parse_args(["build"]).config,
-                         project / "config" / "quant_etl.json")
+                         project / "config" / "quant_etl.toml")
 
     def test_independent_task_receives_arguments_and_exit_code(self):
         task = Mock()
         task.main.return_value = 7
         with patch.dict(cli.TASKS, {"other-task": ("example.other_task", "Other task")}), \
                 patch.object(cli, "import_module", return_value=task) as loader:
-            self.assertEqual(cli.main(["other-task", "build", "--config", "settings.json"]), 7)
+            self.assertEqual(cli.main(["other-task", "build", "--config", "settings.toml"]), 7)
             loader.assert_called_once_with("example.other_task")
-            task.main.assert_called_once_with(["build", "--config", "settings.json"])
+            task.main.assert_called_once_with(["build", "--config", "settings.toml"])
 
     def test_previous_command_remains_compatible(self):
         task = Mock()
         task.main.return_value = 0
         with patch.object(cli, "import_module", return_value=task):
-            self.assertEqual(cli.main(["validate-adjustment-factors", "--config", "local.json"]), 0)
-            task.main.assert_called_once_with(["validate", "--config", "local.json"])
+            self.assertEqual(cli.main(["validate-adjustment-factors", "--config", "local.toml"]), 0)
+            task.main.assert_called_once_with(["validate", "--config", "local.toml"])
 
     def test_task_help_is_delegated(self):
         with contextlib.redirect_stdout(io.StringIO()) as output:

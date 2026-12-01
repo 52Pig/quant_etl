@@ -10,7 +10,7 @@
 - 不猜测短代码归属，不为未出现的证券或日期填造记录。
 - 当前离线处理，不依赖 Tushare 服务可用性。
 
-输入、输出、截止日全部来自 `config/quant_etl.json`，具体格式见 [DATA_CONTRACTS](../data-contracts.md)，执行命令见 [RUNBOOK](../runbook.md)。
+输入、输出、截止日全部来自 `config/quant_etl.toml`，具体格式见 [DATA_CONTRACTS](../data-contracts.md)，执行命令见 [RUNBOOK](../runbook.md)。
 
 ## 2. 执行阶段
 
