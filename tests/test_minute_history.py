@@ -15,6 +15,35 @@ from modules.data_source.minute_history.pipeline import (
 
 
 class MinuteHistoryTests(unittest.TestCase):
+    def test_units_semantic_dedup_and_field_rounding(self):
+        with tempfile.TemporaryDirectory() as directory:
+            job = self.job(Path(directory))
+            raw = [['09:31', *map(Decimal, ['11.73','11.77','11.39','11.43','181959700','2102923083.375'])]]
+            metadata = {'daily': {'values': {'pre_close': Decimal('11.7'), 'close': Decimal('11.43')}},
+                        'daily_basic': {'values': {'float_share': Decimal('1940560.125'),
+                           'total_mv': Decimal('22180964.5003'), 'circ_mv': Decimal('22180620.8345'),
+                           'pe_ttm': Decimal('7.123456'), 'turnover_rate': Decimal('.937665')}},
+                        'historical_industry': {'l1_name': 'Bank', 'l2_name': 'Joint stock bank',
+                                               'l3_name': 'Bank III', 'in_date': '20200101'}}
+            rec = legacy_transform_record(job, '000001.SZ', '20250102', raw,
+                    Decimal(1), Decimal(1), metadata, Decimal(1), Decimal('-1.207'))['000001']
+            info, minute = rec['i'], rec['d'][0]
+            self.assertEqual(info['total_mv'], Decimal('2218.0965'))
+            self.assertEqual(info['circ_mv'], Decimal('2218.0621'))
+            self.assertEqual(info['pe_ttm'], Decimal('7.1235'))
+            self.assertEqual(info['turnover_pct'], Decimal('.9377'))
+            self.assertEqual(info['daily_pct_chg'], Decimal('-2.5731'))
+            self.assertEqual(info['amplitude_pct'], Decimal('3.6215'))
+            self.assertEqual(minute[6], Decimal('210292.30833750'))
+            self.assertEqual(info['daily_amount'], minute[6])
+            self.assertEqual(info['daily_volume'], minute[5])
+            self.assertEqual(minute[10].as_tuple().exponent, -4)
+            self.assertEqual(info['industry_name'], 'Bank')
+            self.assertEqual(info['sector_list'], ['SW2:Joint stock bank', 'SW3:Bank III'])
+            for duplicate in ['xt_bk', 'daily_close', 'industry_level1', 'industry_level2', 'industry_level3']:
+                self.assertNotIn(duplicate, info)
+            self.assertEqual(info['schema_version'], 3)
+
     def test_pasted_legacy_units_and_minute_turnover(self):
         with tempfile.TemporaryDirectory() as directory:
             job = self.job(Path(directory))
@@ -29,9 +58,9 @@ class MinuteHistoryTests(unittest.TestCase):
             stock = rec['600051']
             self.assertEqual(stock['code'], '600051.SH')
             self.assertEqual(stock['name'], '\u5b81\u6ce2\u8054\u5408')
-            self.assertIn('xt_bk', stock['i'])
+            self.assertNotIn('xt_bk', stock['i'])
             row = stock['d'][0]
-            self.assertEqual(row[:7], ['20240527093000', *map(Decimal,['6.1','6.1','6.1','6.1','187','114070'])])
+            self.assertEqual(row[:7], ['20240527093000', *map(Decimal,['6.1','6.1','6.1','6.1','187','11.407'])])
             self.assertEqual(row[10].quantize(Decimal('.0001')), Decimal('.0060'))
             self.assertEqual(stock['i']['turnover_pct'], Decimal('.9674'))
             self.assertIsNone(stock['i']['industry_name'])
@@ -102,7 +131,7 @@ class MinuteHistoryTests(unittest.TestCase):
             info = parsed['000001']['i']
             minute = parsed['000001']['d'][0]
             self.assertEqual(minute[5] * 100, rows[0][5])
-            self.assertEqual(minute[6], rows[0][6])
+            self.assertEqual(minute[6] * 10000, rows[0][6])
             self.assertEqual(set(parsed['000001']), {'i', 'd', 'code', 'name'})
             self.assertEqual(len(minute), 11)
             self.assertEqual(minute[:5], ['20250102093100', Decimal('10.523'),

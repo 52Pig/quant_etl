@@ -36,6 +36,13 @@ supplier_volume_tolerance = "0.000001"
 supplier_amount_tolerance = "0.51"
 disk_safety_multiplier = "1.25"
 
+[tasks.minute_history.output_precision]
+# 百分比统一按百分数数值保留4位，不是比例；高精度价格/变换不舍入。
+percent = 4
+market_value = 4
+valuation = 4
+amount_wan = 8
+
 [tasks.minute_history.approval]
 # 仅在样本和特征覆盖实际验收后由人工修改；不能用来绕过自动校验。
 sample_manually_accepted = false
@@ -148,6 +155,145 @@ params = { ts_code = "000001.SZ", period = "20241231", limit = 10 }
 [[tasks.minute_history.features.probes]]
 api = "index_member_all"
 params = { ts_code = "000001.SZ", limit = 10 }
+
+# 量化特征补充探测；只测参数样本，不代表全历史覆盖。
+
+[[tasks.minute_history.features.probes]]
+api = "daily"
+params = { ts_code = "000001.SZ", trade_date = "20250103" }
+
+[[tasks.minute_history.features.probes]]
+api = "daily_basic"
+params = { ts_code = "000001.SZ", trade_date = "20250103" }
+
+[[tasks.minute_history.features.probes]]
+api = "adj_factor"
+params = { ts_code = "000001.SZ", trade_date = "20250103" }
+
+[[tasks.minute_history.features.probes]]
+api = "weekly"
+params = { ts_code = "000001.SZ", trade_date = "20250103" }
+
+[[tasks.minute_history.features.probes]]
+api = "monthly"
+params = { ts_code = "000001.SZ", trade_date = "20250131" }
+
+[[tasks.minute_history.features.probes]]
+api = "moneyflow"
+params = { ts_code = "000001.SZ", trade_date = "20250103" }
+
+[[tasks.minute_history.features.probes]]
+api = "margin_detail"
+params = { ts_code = "000001.SZ", trade_date = "20250103" }
+
+[[tasks.minute_history.features.probes]]
+api = "stk_limit"
+params = { ts_code = "000001.SZ", trade_date = "20250103" }
+
+[[tasks.minute_history.features.probes]]
+api = "top_list"
+params = { trade_date = "20250103", limit = 5 }
+
+[[tasks.minute_history.features.probes]]
+api = "top_inst"
+params = { trade_date = "20250103", limit = 5 }
+
+[[tasks.minute_history.features.probes]]
+api = "block_trade"
+params = { ts_code = "000001.SZ", start_date = "20250101", end_date = "20250131", limit = 5 }
+
+[[tasks.minute_history.features.probes]]
+api = "pledge_stat"
+params = { ts_code = "000001.SZ", end_date = "20241231", limit = 5 }
+
+[[tasks.minute_history.features.probes]]
+api = "share_float"
+params = { ts_code = "000001.SZ", start_date = "20250101", end_date = "20251231", limit = 5 }
+
+[[tasks.minute_history.features.probes]]
+api = "repurchase"
+params = { ts_code = "000001.SZ", start_date = "20240101", end_date = "20251231", limit = 5 }
+
+[[tasks.minute_history.features.probes]]
+api = "stk_holdertrade"
+params = { ts_code = "000001.SZ", start_date = "20240101", end_date = "20251231", limit = 5 }
+
+[[tasks.minute_history.features.probes]]
+api = "top10_floatholders"
+params = { ts_code = "000001.SZ", period = "20241231", limit = 5 }
+
+[[tasks.minute_history.features.probes]]
+api = "fund_portfolio"
+params = { ts_code = "000001.OF", period = "20241231", limit = 5 }
+
+[[tasks.minute_history.features.probes]]
+api = "forecast"
+params = { ts_code = "000001.SZ", period = "20241231", limit = 5 }
+
+[[tasks.minute_history.features.probes]]
+api = "express"
+params = { ts_code = "000001.SZ", period = "20241231", limit = 5 }
+
+[[tasks.minute_history.features.probes]]
+api = "index_daily"
+params = { ts_code = "000001.SH", trade_date = "20250103" }
+
+[[tasks.minute_history.features.probes]]
+api = "index_weight"
+params = { index_code = "000300.SH", start_date = "20250101", end_date = "20250131", limit = 5 }
+
+[[tasks.minute_history.features.probes]]
+api = "ths_index"
+params = { exchange = "A", type = "N", limit = 5 }
+
+[[tasks.minute_history.features.probes]]
+api = "dc_index"
+params = { trade_date = "20250103", limit = 5 }
+
+[[tasks.minute_history.features.probes]]
+api = "ci_daily"
+params = { ts_code = "CI005001.CI", trade_date = "20250103", limit = 5 }
+
+[[tasks.minute_history.features.probes]]
+api = "sw_daily"
+params = { ts_code = "801780.SI", trade_date = "20250103", limit = 5 }
+
+[[tasks.minute_history.features.probes]]
+api = "stk_factor_pro"
+params = { ts_code = "000001.SZ", trade_date = "20250103" }
+
+
+[[tasks.minute_history.features.probes]]
+api = "monthly"
+params = { ts_code = "000001.SZ", start_date = "20250101", end_date = "20250131" }
+
+[[tasks.minute_history.features.probes]]
+api = "index_daily"
+params = { ts_code = "000001.SH", trade_date = "20250103" }
+
+[[tasks.minute_history.features.probes]]
+api = "pledge_stat"
+params = { ts_code = "600519.SH", limit = 5 }
+
+[[tasks.minute_history.features.probes]]
+api = "block_trade"
+params = { start_date = "20250102", end_date = "20250103", limit = 5 }
+
+[[tasks.minute_history.features.probes]]
+api = "share_float"
+params = { start_date = "20250101", end_date = "20250110", limit = 5 }
+
+[[tasks.minute_history.features.probes]]
+api = "repurchase"
+params = { start_date = "20250101", end_date = "20250110", limit = 5 }
+
+[[tasks.minute_history.features.probes]]
+api = "forecast"
+params = { period = "20241231", limit = 5 }
+
+[[tasks.minute_history.features.probes]]
+api = "express"
+params = { period = "20241231", limit = 5 }
 
 [credentials]
 tushare_url = ""

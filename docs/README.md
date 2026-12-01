@@ -29,6 +29,8 @@
 
 分钟任务已有 [样本数据契约](tasks/data_source/minute_history/data-contracts.md) 和 [预检/样本手册](tasks/data_source/minute_history/runbook.md)。已实现预检与样本，年度生产仍被真实数据缺口及未认证保障阻止。
 
+本账号接口样本、研究用途及限制见 [Tushare特征实测](tasks/data_source/minute_history/tushare-feature-assessment.md)。
+
 ```text
 docs/
 ├── README.md

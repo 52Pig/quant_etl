@@ -14,7 +14,7 @@ import urllib.request
 import zipfile
 from collections import OrderedDict
 from datetime import datetime, timezone
-from decimal import Decimal, localcontext
+from decimal import Decimal, localcontext, ROUND_HALF_UP
 from pathlib import Path
 
 try:
@@ -69,6 +69,9 @@ class Job:
             raise ValueError('invalid year range')
         if self.c['precision'] < 28 or self.c['execution']['max_runtime_seconds'] <= 0:
             raise ValueError('precision/runtime settings invalid')
+        if any(isinstance(v, bool) or not isinstance(v, int) or not 0 <= v <= 12
+               for v in self.c.get('output_precision', {}).values()):
+            raise ValueError('output precision must be an integer between 0 and 12')
         if self.c['execution']['max_workers'] != 1 or self.c['execution']['max_open_files'] < 4:
             raise ValueError('this streaming implementation supports one worker and requires at least four file slots')
         fs = self.c['features']
@@ -321,6 +324,20 @@ def daily_metadata(job, code, date):
         raise ValueError('overlapping historical security names')
     result['historical_name'] = names[0] if names else None
     evidence.append({'path': str(path), 'sha256': sha(path)})
+    industry_rows = []
+    for is_new in ('Y', 'N'):
+        wrapped, path = api_request(job, 'index_member_all', {'ts_code': code, 'is_new': is_new})
+        rows = api_rows(wrapped)
+        if len(rows) >= 2000:
+            raise ValueError('industry response may be truncated')
+        industry_rows.extend(rows)
+        evidence.append({'path': str(path), 'sha256': sha(path)})
+    valid = {json_text(row): row for row in industry_rows if row.get('ts_code') == code
+             and row.get('in_date') and row['in_date'] <= date
+             and (not row.get('out_date') or date < row['out_date'])}
+    if len(valid) > 1:
+        raise ValueError('ambiguous dated industry membership')
+    result['historical_industry'] = next(iter(valid.values()), None)
     return result, evidence
 
 
@@ -395,17 +412,21 @@ def legacy_record(job, code, date, raw, factor, anchor, metadata):
 def legacy_transform_record(job, code, date, raw, factor, anchor, metadata, weight, offset):
     """The original {code: {i,d,code,name}} contract; d has the original 11 columns."""
     info = {'name': '', 'industry_name': None, 'total_mv': None, 'circ_mv': None,
-            'xt_bk': [], 'pe_ttm': None, 'pb_mrq': None, 'schema_version': 2,
+            'pe_ttm': None, 'pb_mrq': None, 'schema_version': 3,
             'metadata_source': 'tushare.daily_basic', 'turnover_pct': None}
     market = code.rsplit('.', 1)[1]
     info.update({'name': '', 'trade_date': date, 'exchange': {'SH': 'SSE', 'SZ': 'SZSE', 'BJ': 'BSE'}[market], 'market': market,
                  'feature_frequency': 'daily', 'feature_cutoff': 'after_close',
-                 'schema_version': 2, 'front_adjusted': True,
+                 'schema_version': 3, 'front_adjusted': True,
+                 'units': {'price': 'CNY', 'minute_volume': 'lot_100_shares',
+                           'minute_amount': 'CNY_10000', 'daily_volume': 'lot_100_shares',
+                           'daily_amount': 'CNY_10000', 'market_value': 'CNY_100000000',
+                           'share_capital': 'shares_10000', 'turnover': 'percent'},
                  'adjustment_basis': 'company_action_affine',
                  'adjustment_basis_uses_future_actions': True,
                  'adjustment_weight': weight, 'adjustment_offset': offset,
                  'adj_factor': factor, 'latest_adj_factor': anchor,
-                 'sector_list': [], 'metadata_source': 'tushare.daily_basic',
+                 'sector_list': None, 'metadata_source': 'tushare.daily_basic',
                  'daily_basic_available': 'daily_basic' in metadata,
                  'metadata_as_of_date': date, 'name_as_of_date': '', 'industry_as_of_date': '',
                  'name_source': '', 'industry_source': '', 'industry_name': None,
@@ -414,6 +435,15 @@ def legacy_transform_record(job, code, date, raw, factor, anchor, metadata, weig
     if historical_name:
         info.update({'name': historical_name['name'], 'name_as_of_date': historical_name['start_date'],
                      'name_source': 'tushare.namechange'})
+    industry = metadata.get('historical_industry')
+    if industry:
+        info.update({'industry_name': industry['l1_name'], 'industry_as_of_date': industry['in_date'],
+                     'industry_source': 'tushare.index_member_all:SW',
+                     'sector_list': ['SW{}:{}'.format(level, industry['l{}_name'.format(level)])
+                                     for level in (2, 3) if industry.get('l{}_name'.format(level))],
+                     'sector_list_as_of_date': industry['in_date'],
+                     'sector_list_source': 'tushare.index_member_all:SW',
+                     'sector_list_scope': 'dated_SW_industry_only; historical concept/regional memberships unverified'})
     minutes = []
     previous = None
     with localcontext() as ctx:
@@ -428,7 +458,7 @@ def legacy_transform_record(job, code, date, raw, factor, anchor, metadata, weig
             pct = delta / abs(previous) * 100 if previous else Decimal(0)
             minute_turnover = row[5] / float_shares * 100 if float_shares else None
             minutes.append([date + row[0].replace(':', '') + '00', o, close, h, low,
-                            row[5] / 100, row[6], abs(h-low), pct, delta, minute_turnover])
+                            row[5] / 100, row[6] / 10000, abs(h-low), pct, delta, minute_turnover])
             previous = close
         vol = sum((r[5] for r in raw), Decimal(0))
         amount = sum((r[6] for r in raw), Decimal(0))
@@ -436,7 +466,7 @@ def legacy_transform_record(job, code, date, raw, factor, anchor, metadata, weig
         preclose = Decimal(str(daily['pre_close'])) * weight + offset
         info.update({'bar_open': minutes[0][1], 'bar_close': minutes[-1][2],
                      'bar_high': max(r[3] for r in minutes), 'bar_low': min(r[4] for r in minutes),
-                     'daily_volume': vol, 'daily_amount': amount, 'pre_close': preclose,
+                     'daily_volume': vol / 100, 'daily_amount': amount / 10000, 'pre_close': preclose,
                      'daily_pct_chg': (minutes[-1][2] - preclose) / abs(preclose) * 100 if preclose else None,
                      'amplitude_pct': (max(r[3] for r in minutes)-min(r[4] for r in minutes)) / abs(preclose) * 100 if preclose else None,
                      'vwap': (amount / vol) * weight + offset if vol else None,
@@ -447,9 +477,25 @@ def legacy_transform_record(job, code, date, raw, factor, anchor, metadata, weig
                    'dividend_yield_pct': 'dv_ratio', 'dividend_yield_ttm_pct': 'dv_ttm'}
         for target, source in mapping.items():
             info[target] = basic.get(source)
-        for field in ('total_mv', 'circ_mv', 'total_share', 'float_share', 'free_share'):
-            info[field] = Decimal(str(basic[field])) * 10000 if basic.get(field) is not None else None
-        info['daily_close'] = daily['close']
+        for field in ('total_mv', 'circ_mv'):
+            info[field] = Decimal(str(basic[field])) / 10000 if basic.get(field) is not None else None
+        for field in ('total_share', 'float_share', 'free_share'):
+            info[field] = basic.get(field)
+        digits = job.c.get('output_precision', {})
+        def rounded(value, category, default):
+            return value.quantize(Decimal(1).scaleb(-digits.get(category, default)), rounding=ROUND_HALF_UP) if value is not None else None
+        for field in ('daily_pct_chg', 'amplitude_pct', 'turnover_pct', 'turnover_free_pct',
+                      'dividend_yield_pct', 'dividend_yield_ttm_pct'):
+            info[field] = rounded(Decimal(str(info[field])), 'percent', 4) if info.get(field) is not None else None
+        for field in ('pe', 'pe_ttm', 'pb_mrq', 'ps', 'ps_ttm', 'volume_ratio'):
+            info[field] = rounded(Decimal(str(info[field])), 'valuation', 4) if info.get(field) is not None else None
+        for field in ('total_mv', 'circ_mv'):
+            info[field] = rounded(info[field], 'market_value', 4)
+        for row in minutes:
+            row[8] = rounded(row[8], 'percent', 4)
+            row[10] = rounded(row[10], 'percent', 4)
+            row[6] = rounded(row[6], 'amount_wan', 8)
+        info['daily_amount'] = rounded(info['daily_amount'], 'amount_wan', 8)
     return {code.split('.')[0]: {'i': info, 'd': minutes, 'code': code, 'name': info['name']}}
 
 
@@ -633,9 +679,13 @@ def validate_sample(job, year):
                     raise ValueError('legacy minute row width mismatch')
                 record = {'code': code, 'trade_date': info['trade_date'],
                           'adjustment': {'ratio': info['adjustment_weight'], 'offset': info['adjustment_offset']},
-                          'minutes': [[r[0][8:10]+':'+r[0][10:12], r[1], r[3], r[4], r[2], r[5] * 100, r[6]] for r in data['d']],
-                          'daily': {'volume_shares': info['daily_volume'], 'amount_yuan': info['daily_amount']},
+                          'minutes': [[r[0][8:10]+':'+r[0][10:12], r[1], r[3], r[4], r[2], r[5] * 100, r[6] * 10000] for r in data['d']],
+                          'daily': {'volume_shares': info['daily_volume'] * 100, 'amount_yuan': info['daily_amount'] * 10000},
                           'minute_turnover': [row[10] for row in data['d']]}
+                if 'xt_bk' in info or 'daily_close' in info or 'industry_level1' in info:
+                    raise ValueError('removed or duplicated metadata field')
+                if info.get('schema_version') != 3:
+                    raise ValueError('unexpected output unit schema')
                 cached, _ = api_request(job, 'daily', {'ts_code': code, 'trade_date': info['trade_date']})
                 record['metadata'] = {'daily': {'values': api_rows(cached)[0]}}
                 key = (record['code'], record['trade_date'])
@@ -706,7 +756,7 @@ def validate_sample(job, year):
                     if expected_turnover is None:
                         if actual_turnover is not None:
                             raise ValueError('unjustified minute turnover')
-                    elif actual_turnover is None or abs(actual_turnover - expected_turnover) > Decimal(job.c['raw_price_tolerance']):
+                    elif actual_turnover is None or actual_turnover != expected_turnover.quantize(Decimal(1).scaleb(-job.c.get('output_precision', {}).get('percent', 4)), rounding=ROUND_HALF_UP):
                         raise ValueError('minute turnover differs from dated float shares')
                     minutes += 1
                     if index in (0, len(rows)-1):
