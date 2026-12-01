@@ -16,6 +16,29 @@ from modules.data_source.minute_history.pipeline import (
 
 
 class MinuteHistoryTests(unittest.TestCase):
+    def test_cache_only_features_defer_without_network_and_preserve_reason(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            job = self.job(root)
+            job.config_path = Path('config/quant_etl.example.toml').resolve()
+            job.paths['annual_cache_dir'] = root/'cache'
+            job.c['annual'] = {'response_limits':{'moneyflow':6000},'max_partitions_per_query':3,
+                'max_total_rows':100,'max_memory_bytes':2**40,'nonblocking_apis':['moneyflow'],
+                'cache_only_apis':['moneyflow']}
+            job.c['features'].update(training_daily_apis=['moneyflow'],max_rows_per_response=2000)
+            provider = AnnualMetadata(job,2025)
+            provider.daily_apis = ['moneyflow']
+            with patch('modules.data_source.minute_history.pipeline.api_request',side_effect=AssertionError('network forbidden')):
+                key,table = provider.fetch(('moneyflow',{'ts_code':'000036.SZ',
+                                             'start_date':'20250101','end_date':'20251231'}))
+                provider.tables[key] = table
+                provider.active_code = '000036.SZ'
+                job.annual_metadata = provider
+                groups,_ = training_features(job,'000036.SZ','20250102')
+            self.assertEqual(groups['moneyflow']['status'],'deferred_performance')
+            self.assertEqual(groups['moneyflow']['values'],{})
+            self.assertEqual(json.loads(table[1].read_text())['status'],'deferred_performance')
+
     def test_limit_failure_and_truncation_are_recorded_without_using_bad_values(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

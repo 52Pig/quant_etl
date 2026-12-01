@@ -11,6 +11,8 @@
 
 ### Changed
 
+- Refs #3：最终年度取数策略收紧为全部Tushare依赖cache-only并强制offline，基础估值/量比/股本等无缓存记录延后；不等待网络。全缓存轮112秒推进64只/369万分钟，全年尚未完成，原因/后续补充已写仓库专项文档。
+- Refs #3：记录未缓存股票区间301秒/只瓶颈，本轮6组非基础接口改为cache-only，缺缓存标deferred_performance；保留daily/daily_basic取数，不承诺已消除网络耗时。新增仓库性能/延后字段说明，44项测试通过。
 - Refs #3：按用户要求全部Tushare特征失败/缺失不阻断源行情；失败或异常响应不使用其值，按股票/日期/字段写tushare_metadata_gaps.csv和动态tushare-missing-data.md。日历失败仅保留源日期范围、标未验证；源分钟/复权因子/量价校验仍严格。
 - Refs #3：涨跌停、资金流、融资融券、大宗接口传输/服务失败明确记request_failed但不阻断行情；不按10%或市场粗略估算涨跌停，返回触限/日期身份错误仍阻断。43项测试通过。
 - Refs #3：历史名称接口503不再中断年度行情；失败单列证据，i.historical_name_status=request_failed且名称未知，绝不冒充合法空响应。仅namechange允许非阻塞，核心日线和价格量额校验仍阻止失败；42项测试通过。

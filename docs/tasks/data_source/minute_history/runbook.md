@@ -29,6 +29,8 @@ annual.api_workers默认2、max_partitions_per_query100、max_total_rows2000万�
 
 ## 验收与源差异
 
+最终性能策略：全部当前Tushare接口包括daily/daily_basic均加入cache_only_apis，年度依赖强制offline，不等待网络。只使用精确匹配成功缓存，缺失标deferred_performance；估值/量比/股本/换手等未知而非0。下方较早的“保留基础联网”说明已由此覆盖。完整原因/实测见性能说明，后续独立归档后补特征。
+本轮annual.cache_only_apis列出的6组接口不再主动下载，完全匹配缓存可复用，否则deferred_performance；字段、原因和实测证据在[性能与延后特征说明](plans/issue-3-2025-performance-and-deferred-features.md)。daily/daily_basic仍可联网，须用未缓存段实际吞吐评估，不能把重启缓存热身当作后续速度。
 最新策略以用户“全部Tushare缺失不阻碍解析”为准，覆盖下方早期限制：nonblocking_apis涵盖daily/daily_basic/index_member_all等全部当前特征接口。无效外部响应不参与计算；tushare_metadata_gaps.csv列代码/日期/接口字段/状态，tushare-missing-data.md随每股完成刷新汇总，metadata_failures保留原因。缺少日历时标未验证；源ZIP和复权因子、价格量额错误仍停止。
 可选日特征的请求失败现在也允许非阻塞：annual.nonblocking_apis包含namechange/stk_limit/moneyflow/margin_detail/block_trade；metadata_failures保留证据，失败分组输出request_failed。只有服务/传输失败可豁免，截断/错日期/错身份仍停止。涨跌停接口缺失不按10%或市场粗算补值，避免忽略历史板块、ST和上市初期规则。
 annual.nonblocking_apis=[namechange]用于名称网关503：失败记录在metadata_failures，i.historical_name_status=request_failed且name未知，任务继续解析股票行情。仅此接口允许非阻塞；核心daily/因子/量价错误仍停止。失败依赖不写入成功响应缓存；后续运行仍会尝试重新取得名称。

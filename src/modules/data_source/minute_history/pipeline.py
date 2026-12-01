@@ -412,7 +412,7 @@ def daily_metadata(job, code, date):
     for api in job.c['features']['sample_daily_apis']:
         wrapped, path = feature_request(job, api, {'ts_code': code, 'trade_date': date})
         rows = api_rows(wrapped)
-        result['tushare_status'][api] = ('request_failed' if wrapped.get('acquisition_error') else
+        result['tushare_status'][api] = (wrapped.get('acquisition_status', 'request_failed') if wrapped.get('acquisition_error') else
                                         'available' if rows else 'no_matching_records')
         if not rows and getattr(job, 'annual_metadata', None) is not None:
             if api == 'daily':
@@ -425,7 +425,7 @@ def daily_metadata(job, code, date):
                        'availability': 'end_of_day_retrospective', 'values': rows[0]}
         evidence.append({'path': str(path), 'sha256': cached_sha(job, path)})
     wrapped, path = feature_request(job, 'namechange', {'ts_code': code})
-    result['historical_name_status'] = ('request_failed' if wrapped.get('acquisition_error') else
+    result['historical_name_status'] = (wrapped.get('acquisition_status', 'request_failed') if wrapped.get('acquisition_error') else
                                         'available' if api_rows(wrapped) else 'no_matching_records')
     names = [row for row in api_rows(wrapped)
              if row.get('ts_code') == code and row.get('start_date') and row['start_date'] <= date
@@ -488,7 +488,7 @@ def training_features(job, code, date):
         try:
             wrapped, path = feature_request(job, api, {'ts_code': code, 'trade_date': date})
             if wrapped.get('acquisition_error'):
-                groups[api] = {'status': 'request_failed', 'values': {}, 'units': {}}
+                groups[api] = {'status': wrapped.get('acquisition_status', 'request_failed'), 'values': {}, 'units': {}}
                 evidence.append({'path': str(path), 'sha256': cached_sha(job, path)})
                 continue
             rows = api_rows(wrapped)
@@ -591,6 +591,9 @@ class AnnualMetadata:
         self.dates = []
         self.cache_job = Job(job.config_path)
         self.cache_job.c['features']['offline'] = job.c['features']['offline']
+        if set(job.c['features'].get('sample_daily_apis', []) + job.c['features'].get('training_daily_apis', []) +
+               ['namechange', 'index_member_all']).issubset(set(self.settings.get('cache_only_apis', []))):
+            self.cache_job.c['features']['offline'] = True
         self.cache_job.paths['cache_dir'] = job.paths['annual_cache_dir']
         self.cache_job.started = job.started
         job.cancelled = self.cache_job.cancelled = Event()
@@ -607,6 +610,11 @@ class AnnualMetadata:
             if calls[0] > self.settings['max_partitions_per_query']:
                 raise RuntimeError('date partition bound exceeded: ' + api)
             try:
+                if api in self.settings.get('cache_only_apis', []):
+                    request_key = {'api_name': api, 'params': query, 'fields': fields}
+                    key = hashlib.sha256(json_text(request_key).encode('utf-8')).hexdigest()
+                    if not (self.cache_job.paths['cache_dir'] / api / (key+'.json.gz')).is_file():
+                        raise ApiUnavailable('deferred_performance: no exact local successful response')
                 wrapped, path = api_request(self.cache_job, api, query, fields)
             except RuntimeError as error:
                 raise ApiUnavailable('annual {} {} failed: {}'.format(api, params['ts_code'], error)) from error
@@ -655,7 +663,8 @@ class AnnualMetadata:
             self.job.check()
             path = self.job.reports / str(self.year) / 'metadata_failures' / (
                 params['ts_code']+'.'+api+'.'+params.get('is_new','all')+'.json')
-            failure = {'status': 'request_failed', 'api': api, 'params': params,
+            status = 'deferred_performance' if 'deferred_performance:' in str(error) else 'request_failed'
+            failure = {'status': status, 'api': api, 'params': params,
                        'reason': str(error), 'observed_at': datetime.now(timezone.utc).isoformat()}
             save(path, failure)
             with self.lock:
@@ -750,6 +759,7 @@ class AnnualMetadata:
                 'items': [[r.get(k) for k in fields] for r in rows]}}}
         if Path(path).parent.name == 'metadata_failures':
             wrapped['acquisition_error'] = True
+            wrapped['acquisition_status'] = json.loads(Path(path).read_text(encoding='utf-8'))['status']
         return wrapped, Path(path)
 
 

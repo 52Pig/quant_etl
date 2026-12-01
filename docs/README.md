@@ -31,6 +31,8 @@
 
 本账号接口样本、研究用途及限制见 [Tushare特征实测](tasks/data_source/minute_history/tushare-feature-assessment.md)。
 
+2025本轮网络性能证据、延后字段及原因见 [Issue #3 执行速度与延后特征](tasks/data_source/minute_history/plans/issue-3-2025-performance-and-deferred-features.md)。年度实现已存在并实际运行，是否完成以运行报告为准；上方早期规划状态不代表当前实现状态。
+
 ```text
 docs/
 ├── README.md
