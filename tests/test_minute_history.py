@@ -10,11 +10,47 @@ from unittest.mock import patch
 
 from modules.data_source.minute_history.pipeline import (
     Job, api_request, json_text, legacy_transform_record, members, number, read_days, save,
-    sample, validate_sample, build_year, sha, action_transform,
+    sample, validate_sample, build_year, sha, action_transform, training_features,
 )
 
 
 class MinuteHistoryTests(unittest.TestCase):
+    def test_training_events_exclude_future_and_normalize_margin_units(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            job = self.job(root)
+            job.c['features'].update({'training_daily_apis': ['margin_detail'],
+                'training_event_apis': ['dividend'], 'event_date_fields': {'dividend': 'ann_date'},
+                'max_rows_per_response': 2000})
+            path = root / 'response.json.gz'
+            path.write_text('mock response')
+            tables = {'margin_detail': [
+                {'ts_code':'000001.SZ','trade_date':'20250102','rzye':Decimal('123456789'), 'rqyl':20000}],
+                'dividend': [
+                {'ts_code':'000001.SZ','ann_date':'20240101','cash_div_tax':Decimal('.5')},
+                {'ts_code':'000001.SZ','ann_date':'20260101','cash_div_tax':Decimal('.9')}]}
+            def response(_job, api, params):
+                rows = tables[api]; fields = list(rows[0])
+                return {'response':{'data':{'fields':fields,'items':[[r.get(k) for k in fields] for r in rows]}}}, path
+            with patch('modules.data_source.minute_history.pipeline.api_request', side_effect=response):
+                groups, deps = training_features(job, '000001.SZ', '20250102')
+            self.assertEqual(groups['margin_detail']['rows'][0]['rzye'], Decimal('1.2346'))
+            self.assertEqual(groups['margin_detail']['rows'][0]['rqyl'], Decimal(2))
+            self.assertEqual(len(groups['dividend']['rows']), 1)
+            self.assertEqual(groups['dividend']['future_rows_excluded'], 1)
+            self.assertFalse(groups['dividend']['training_ready'])
+            self.assertEqual(len(deps), 2)
+
+    def test_training_request_error_is_not_empty_event(self):
+        with tempfile.TemporaryDirectory() as directory:
+            job = self.job(Path(directory))
+            job.c['features'].update({'training_daily_apis':['moneyflow'],
+                'training_event_apis':[], 'event_date_fields':{}, 'max_rows_per_response':2000})
+            with patch('modules.data_source.minute_history.pipeline.api_request', side_effect=RuntimeError('API returned error code 503')):
+                groups, _ = training_features(job, '000001.SZ', '20250102')
+            self.assertEqual(groups['moneyflow']['status'], 'request_failed')
+            self.assertFalse(groups['moneyflow']['training_ready'])
+
     def test_units_semantic_dedup_and_field_rounding(self):
         with tempfile.TemporaryDirectory() as directory:
             job = self.job(Path(directory))
