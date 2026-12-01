@@ -2,6 +2,33 @@
 
 ## 1. 目标与边界
 
+### minute_history 当前实现边界
+
+新增 `src/modules/data_source/minute_history/pipeline.py`，共享CLI仅注册该模块，配置仍为唯一TOML，不复制因子任务实现。
+
+```mermaid
+flowchart LR
+    C[唯一TOML] --> I[inventory: ZIP目录和哈希/因子存在性]
+    C --> F[features: 有界Tushare探测]
+    F --> K[独立目录的压缩响应缓存/字段清单]
+    Z[只读年度ZIP] --> S[sample: 逐证券流式读取]
+    A[历史因子与固定锚点] --> S
+    K --> S
+    S --> O[YYYY-sample JSONL/manifest]
+    O --> V[独立CSV读取与反算/量额/日线校验]
+    Z --> V
+    A --> V
+    V --> R[验收/人工对照/真实差异报告]
+    R --> G{自动通过和人工确认?}
+    G -->|否| B[阻止年度全量]
+    G -->|是| P[仍需认证年度缓存及全量验收器]
+```
+
+调用：`modules.cli.main → minute_history.main → Job(TOML) → inventory / features / sample / validate_sample`。
+sample 调用 read_days、factor_series、daily_metadata、make_record；validate_sample 独立读取源CSV并验算，不复用make_record公式。
+API请求统一 api_request，稳定请求键缓存、超时/有界退避、秘密不进入缓存键。
+年度build/run目前主动拒绝，不能标为生产模块已经完成。样本原始量额来源精度与锚点缺口须先解决。
+
 本项目是可扩展的本地量化数据处理工具集。按 `src/modules/<业务领域>/<任务>/` 划分任务，每个小任务有一个主处理脚本。统一入口负责分发，任务负责业务规则；配置、测试、数据产物各自独立。
 
 当前只有 `data_source/adjustment_factor`。不引入尚无实际需求的调度服务、数据库、消息队列或通用 ETL 框架。业务处理使用标准库及低版本 Python 的 TOML 解析兼容库，安装信息与将来的运行依赖以 `pyproject.toml` 为准。

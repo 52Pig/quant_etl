@@ -27,7 +27,7 @@
 | --- | --- | --- | --- |
 | data_source / minute_history | [#3 分钟数据倒序构建](tasks/data_source/minute_history/plans/issue-3-build-minute-history.md) | [issue #3](changes/issue-3.md) | 规划；代码与正式数据未实施 |
 
-任务数据契约和运行手册在接口设计落实时新增，不创建空占位文件。
+分钟任务已有 [样本数据契约](tasks/data_source/minute_history/data-contracts.md) 和 [预检/样本手册](tasks/data_source/minute_history/runbook.md)。已实现预检与样本，年度生产仍被真实数据缺口及未认证保障阻止。
 
 ```text
 docs/

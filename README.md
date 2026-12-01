@@ -141,6 +141,15 @@ requirements.txt
 
 ## 7. 常见问题
 
+## 分钟历史任务（issue #3，预检与样本阶段）
+
+入口为 `python -m modules minute-history`，支持 inventory、features、sample、validate。
+配置位于 tasks.minute_history，共享 token 与服务地址只留本地 credentials。
+先执行 [运行手册](docs/tasks/data_source/minute_history/runbook.md) 的步骤，审阅缺锚点、接口/字段覆盖及量额对照报告。
+当前已有2025有限样本，年度 build/run 尚未就绪且主动阻止；不能把接口探测或样本生成成功称为全量解析完成。
+
+### 常见问题对照
+
 | 现象 | 排查方向 |
 | --- | --- |
 | editable 安装报缺少 setup.py | 先在虚拟环境升级 pip，再安装 requirements |

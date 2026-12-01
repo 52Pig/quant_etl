@@ -21,6 +21,141 @@ max_runtime_seconds = 3600
 progress_every_snapshots = 50
 progress_every_files = 500
 
+# 分钟任务：按年份倒序，样本验收前禁止年度全量。
+[tasks.minute_history]
+start_year = 2000
+end_year = 2025
+anchor_date = "20261130"
+source_encoding = "utf-8-sig"
+anchor_encoding = "gb18030"
+precision = 40
+raw_price_tolerance = "1e-24"
+ratio_tolerance = "1e-28"
+supplier_price_tolerance = "0.000001"
+supplier_volume_tolerance = "0.000001"
+supplier_amount_tolerance = "0.51"
+disk_safety_multiplier = "1.25"
+
+[tasks.minute_history.approval]
+# 仅在样本和特征覆盖实际验收后由人工修改；不能用来绕过自动校验。
+sample_manually_accepted = false
+feature_coverage_accepted = false
+
+[tasks.minute_history.paths]
+source_root = 'D:\BaiduNetdiskDownload'
+factor_dir = 'D:\BaiduNetdiskDownload\复权\历史全量复权因子'
+anchor_file = 'D:\BaiduNetdiskDownload\复权\复权因子\2026\2026-11\2026-11-30\2026-11-30.csv'
+output_root = 'D:\tool\dataset\source_data\quant_data'
+cache_dir = 'D:\BaiduNetdiskDownload\复权\minute_history_dependencies'
+report_dir = 'D:\tool\dataset\source_data\quant_data\reports\minute_history'
+
+[tasks.minute_history.execution]
+max_runtime_seconds = 3600
+max_rows_per_day = 600
+min_free_bytes = 21474836480
+max_open_files = 8
+max_workers = 1
+
+[tasks.minute_history.features]
+offline = false
+timeout_seconds = 20
+max_attempts = 2
+interval_seconds = 0.5
+backoff_seconds = 2
+max_response_bytes = 16777216
+sample_daily_apis = ["daily", "daily_basic"]
+
+[[tasks.minute_history.samples]]
+code = "000001.SZ"
+dates = ["20250102", "20250611", "20250612", "20251014", "20251015"]
+[[tasks.minute_history.samples]]
+code = "600000.SH"
+dates = ["20250102"]
+[[tasks.minute_history.samples]]
+code = "920002.BJ"
+dates = ["20251009"]
+
+[[tasks.minute_history.features.probes]]
+api = "daily"
+params = { ts_code = "000001.SZ", trade_date = "20250102" }
+
+[[tasks.minute_history.features.probes]]
+api = "daily_basic"
+params = { ts_code = "000001.SZ", trade_date = "20250102" }
+
+[[tasks.minute_history.features.probes]]
+api = "daily"
+params = { ts_code = "000001.SZ", trade_date = "20000104" }
+
+[[tasks.minute_history.features.probes]]
+api = "daily_basic"
+params = { ts_code = "000001.SZ", trade_date = "20000104" }
+
+[[tasks.minute_history.features.probes]]
+api = "daily"
+params = { ts_code = "430047.BJ", trade_date = "20250102" }
+
+[[tasks.minute_history.features.probes]]
+api = "trade_cal"
+params = { exchange = "SSE", start_date = "20250101", end_date = "20250110" }
+
+[[tasks.minute_history.features.probes]]
+api = "stock_basic"
+params = { exchange = "", list_status = "D", limit = 10 }
+
+[[tasks.minute_history.features.probes]]
+api = "namechange"
+params = { ts_code = "000001.SZ", limit = 10 }
+
+[[tasks.minute_history.features.probes]]
+api = "stk_limit"
+params = { ts_code = "000001.SZ", trade_date = "20250102" }
+
+[[tasks.minute_history.features.probes]]
+api = "suspend_d"
+params = { ts_code = "000001.SZ", start_date = "20250101", end_date = "20250110" }
+
+[[tasks.minute_history.features.probes]]
+api = "moneyflow"
+params = { ts_code = "000001.SZ", trade_date = "20250102" }
+
+[[tasks.minute_history.features.probes]]
+api = "margin_detail"
+params = { ts_code = "000001.SZ", trade_date = "20250102" }
+
+[[tasks.minute_history.features.probes]]
+api = "hk_hold"
+params = { ts_code = "000001.SZ", trade_date = "20240816" }
+
+[[tasks.minute_history.features.probes]]
+api = "dividend"
+params = { ts_code = "000001.SZ", limit = 10 }
+
+[[tasks.minute_history.features.probes]]
+api = "income"
+params = { ts_code = "000001.SZ", period = "20241231", limit = 10 }
+
+[[tasks.minute_history.features.probes]]
+api = "balancesheet"
+params = { ts_code = "000001.SZ", period = "20241231", limit = 10 }
+
+[[tasks.minute_history.features.probes]]
+api = "cashflow"
+params = { ts_code = "000001.SZ", period = "20241231", limit = 10 }
+
+[[tasks.minute_history.features.probes]]
+api = "fina_indicator"
+params = { ts_code = "000001.SZ", period = "20241231", limit = 10 }
+
+[[tasks.minute_history.features.probes]]
+api = "top10_holders"
+params = { ts_code = "000001.SZ", period = "20241231", limit = 10 }
+
+[[tasks.minute_history.features.probes]]
+api = "index_member_all"
+params = { ts_code = "000001.SZ", limit = 10 }
+
 [credentials]
+tushare_url = ""
 # 当前离线任务不调用 Tushare，可留空；example 永远不填真实 token。
 tushare_token = ""

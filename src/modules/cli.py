@@ -6,6 +6,10 @@ from typing import List, Optional
 
 
 TASKS = {
+    "minute-history": (
+        "modules.data_source.minute_history.pipeline",
+        "Inventory, enrich, convert and verify historical minute ZIP data.",
+    ),
     "adjustment-factors": (
         "modules.data_source.adjustment_factor.pipeline",
         "Build and validate full-history adjustment-factor CSV files.",
