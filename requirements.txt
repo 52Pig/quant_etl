@@ -1,0 +1,4 @@
+# Install this project in editable mode; dependency declarations live in pyproject.toml.
+# Run from the repository root: python -m pip install -r requirements.txt
+# Python <3.11 installs tomli via the project's conditional dependency.
+-e .
