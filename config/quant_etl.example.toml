@@ -53,6 +53,7 @@ sample_manually_accepted = false
 feature_coverage_accepted = false
 
 [tasks.minute_history.paths]
+latest_factor_file = 'D:\tool\dataset\source_data\source_data\latest_adj_factor.json'
 source_root = 'D:\BaiduNetdiskDownload'
 factor_dir = 'D:\BaiduNetdiskDownload\复权\历史全量复权因子'
 anchor_file = 'D:\BaiduNetdiskDownload\复权\复权因子\2026\2026-11\2026-11-30\2026-11-30.csv'

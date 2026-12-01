@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 from modules.data_source.minute_history.pipeline import (
     Job, api_request, json_text, legacy_transform_record, members, number, read_days, save,
-    sample, validate_sample, build_year, sha, action_transform, training_features,
+    sample, validate_sample, build_year, sha, prepare_factors, legacy_record, training_features,
 )
 
 
@@ -187,41 +187,53 @@ class MinuteHistoryTests(unittest.TestCase):
             self.assertEqual(stock['i']['turnover_pct'], Decimal('.9674'))
             self.assertIsNone(stock['i']['industry_name'])
 
-    def test_cash_dividend_chain_matches_user_screenshot(self):
+    def test_prepare_latest_factors_and_ratio_without_company_actions(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             job = self.job(root)
-            dependency = root / 'actions.json'
-            dependency.write_text('{}')
-            fields = ['ex_date', 'div_proc', 'cash_div_tax', 'stk_div']
-            dates = ['20250612', '20251015', '20260612', '20260924']
-            items = [[date, '\u5b9e\u65bd', Decimal(cash), Decimal(0)]
-                     for date, cash in zip(dates, ['0.362', '0.236', '0.36', '0.249'])]
-            wrapped = {'response': {'data': {'fields': fields, 'items': items}}}
-            factors = dict(zip(['20250102'] + dates, map(Decimal, ['1', '2', '3', '4', '5'])))
-            with patch.object(job, 'factor_series', return_value=factors), \
-                    patch('modules.data_source.minute_history.pipeline.api_request', return_value=(wrapped, dependency)):
-                weight, offset, _ = action_transform(job, '000001.SZ', '20250102')
-            self.assertEqual((weight, offset), (Decimal(1), Decimal('-1.207')))
-            raw = [['09:31', *map(Decimal, ['11.73', '11.77', '11.39', '11.43', '181959700', '2102923083.375'])]]
-            result = legacy_transform_record(job, '000001.SZ', '20250102', raw, Decimal(1), Decimal(5),
-                     {'daily': {'values': {'pre_close': Decimal('11.7'), 'close': Decimal('11.43')}}}, weight, offset)
-            info = result['000001']['i']
-            self.assertEqual([info[f].quantize(Decimal('.01')) for f in ['bar_open','bar_high','bar_low','bar_close']],
-                             list(map(Decimal, ['10.52','10.56','10.18','10.22'])))
-            self.assertEqual(info['daily_pct_chg'].quantize(Decimal('.01')), Decimal('-2.57'))
-            self.assertEqual(info['amplitude_pct'].quantize(Decimal('.01')), Decimal('3.62'))
+            job.c['anchor_encoding'] = 'utf-8'
+            job.paths.update({'anchor_file': root / 'snapshot.csv',
+                              'latest_factor_file': root / 'latest.json',
+                              'factor_dir': root / 'factors'})
+            job.paths['factor_dir'].mkdir()
+            job.paths['anchor_file'].write_text(
+                'code,date,adj_factor\n000001.SZ,20261130,4\n', encoding='utf-8')
+            for code, text in [('000001.SZ', '20250102,2\n20261130,4'),
+                               ('000040.SZ', '20250102,3\n20250429,6')]:
+                (job.paths['factor_dir'] / (code+'.csv')).write_text(
+                    'code,date,adj_factor\n' + '\n'.join(
+                        code+','+r for r in text.splitlines())+'\n', encoding='utf-8')
+            result = prepare_factors(job)
+            self.assertEqual(result['history_fallback_codes'], 1)
+            self.assertEqual(job.anchors(), {'000001.SZ': Decimal(4), '000040.SZ': Decimal(6)})
+            raw = [['09:31', *map(Decimal, ['10','11','9','10','100','1000'])]]
+            with patch('modules.data_source.minute_history.pipeline.api_request',
+                       side_effect=AssertionError('company action request forbidden')):
+                record, _ = legacy_record(job, '000040.SZ', '20250102', raw, Decimal(3), Decimal(6),
+                              {'daily': {'values': {'pre_close': Decimal(10)}}})
+            self.assertEqual(record['000040']['i']['bar_close'], Decimal(5))
+            self.assertEqual(record['000040']['i']['adjustment_offset'], Decimal(0))
+            self.assertEqual(record['000040']['i']['adjustment_basis'], 'daily_adj_divided_by_latest_adj')
+            job.paths['latest_factor_file'].write_text('{}')
+            with self.assertRaisesRegex(ValueError, 'hash changed'):
+                job.anchors()
 
-    def test_unknown_factor_change_blocks_company_action_conversion(self):
+    def test_prepare_factors_rejects_snapshot_conflict(self):
         with tempfile.TemporaryDirectory() as directory:
-            job = self.job(Path(directory))
-            p = Path(directory) / 'cached'
-            p.write_text('{}')
-            wrapped = {'response': {'data': {'fields': [], 'items': []}}}
-            with patch.object(job, 'factor_series', return_value={'20250102': Decimal(1), '20250612': Decimal(2)}), \
-                    patch('modules.data_source.minute_history.pipeline.api_request', return_value=(wrapped, p)):
-                with self.assertRaises(ValueError):
-                    action_transform(job, '000001.SZ', '20250102')
+            root = Path(directory)
+            job = self.job(root)
+            job.c['anchor_encoding'] = 'utf-8'
+            job.paths.update({'anchor_file': root / 'snapshot.csv',
+                              'latest_factor_file': root / 'latest.json',
+                              'factor_dir': root / 'factors'})
+            job.paths['factor_dir'].mkdir()
+            job.paths['anchor_file'].write_text(
+                'code,date,adj_factor\n000001.SZ,20261130,4\n', encoding='utf-8')
+            (job.paths['factor_dir'] / '000001.SZ.csv').write_text(
+                'code,date,adj_factor\n000001.SZ,20261130,5\n', encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'conflict'):
+                prepare_factors(job)
+            self.assertFalse(job.paths['latest_factor_file'].exists())
 
     def job(self, root):
         job = object.__new__(Job)
@@ -348,9 +360,7 @@ class MinuteHistoryTests(unittest.TestCase):
             dependency.write_text('{}', encoding='utf-8')
             with zipfile.ZipFile(root / '2025.zip', 'w') as z:
                 z.writestr('2025/000001.SZ.csv', 'trade_time,open,high,low,close,vol,amount\n2025-01-02 09:31:00,1,1,1,1,2,2\n')
-            with patch('modules.data_source.minute_history.pipeline.action_transform',
-                       return_value=(Decimal(1), Decimal(0), {'path': str(dependency), 'sha256': sha(dependency), 'events': []})), \
-                 patch('modules.data_source.minute_history.pipeline.daily_metadata',
+            with patch('modules.data_source.minute_history.pipeline.daily_metadata',
                        return_value=({'daily': {'values': daily}},
                                      [{'path': str(dependency), 'sha256': sha(dependency)}])):
                 result = sample(job, 2025)

@@ -89,6 +89,19 @@ class Job:
         return range(self.c['end_year'], self.c['start_year'] - 1, -1)
 
     def anchors(self):
+        prepared = self.paths.get('latest_factor_file')
+        if prepared is not None:
+            if not prepared.is_file():
+                raise RuntimeError('Run prepare-factors before parsing: latest factor mapping missing')
+            manifest_path = prepared.with_suffix('.manifest.json')
+            manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
+            if (manifest['output_sha256'] != sha(prepared) or
+                    manifest['anchor_date'] != self.c['anchor_date'] or
+                    manifest['anchor_sha256'] != sha(self.paths['anchor_file'])):
+                raise ValueError('prepared latest factor inputs/hash changed; rerun prepare-factors')
+            self.prepared_factor_manifest = manifest
+            return {code: number(value, positive=True) for code, value in
+                    json.loads(prepared.read_text(encoding='utf-8'), parse_float=Decimal).items()}
         values = {}
         with self.paths['anchor_file'].open(encoding=self.c['anchor_encoding'], newline='') as source:
             for row in csv.DictReader(source):
@@ -107,7 +120,12 @@ class Job:
 
     def factor_series(self, code):
         values = {}
-        with (self.paths['factor_dir'] / (code + '.csv')).open(encoding='utf-8-sig', newline='') as source:
+        path = self.paths['factor_dir'] / (code + '.csv')
+        manifest = getattr(self, 'prepared_factor_manifest', None)
+        if manifest is not None and (code not in manifest['codes'] or
+                sha(path) != manifest['codes'][code]['history_sha256']):
+            raise ValueError('history changed after prepare-factors: ' + code)
+        with path.open(encoding='utf-8-sig', newline='') as source:
             for row in csv.DictReader(source):
                 if row['code'] != code:
                     raise ValueError('factor file code mismatch')
@@ -119,6 +137,56 @@ class Job:
 
     def archive(self, year):
         return self.paths['source_root'] / (str(year) + '.zip')
+
+
+def prepare_factors(job):
+    """Persist latest adj by code; ratio calculation remains in the parser.
+
+    Prefer the explicit as-of snapshot. Missing codes use their last local
+    history on/before the cutoff, with the actual date recorded, never factor 1.
+    """
+    snapshot = {}
+    with job.paths['anchor_file'].open(encoding=job.c['anchor_encoding'], newline='') as f:
+        for row in csv.DictReader(f):
+            code = row['code'].strip().upper()
+            if not CODE.fullmatch(code):
+                raise ValueError('invalid snapshot security code')
+            if row['date'].replace('-', '') != job.c['anchor_date'] or code in snapshot:
+                raise ValueError('snapshot date/duplicate mismatch')
+            snapshot[code] = number(row['adj_factor'], positive=True)
+    if not snapshot:
+        raise ValueError('empty latest factor snapshot')
+    latest, lineage = dict(snapshot), {}
+    non_equity_files = []
+    paths = sorted(job.paths['factor_dir'].glob('*.csv'))
+    for index, path in enumerate(paths, 1):
+        job.check()
+        code = path.stem
+        if not CODE.fullmatch(code):
+            non_equity_files.append(path.name)
+            continue
+        series = job.factor_series(code)
+        if not series or max(series) > job.c['anchor_date']:
+            raise ValueError('empty history or factor newer than cutoff: ' + code)
+        day = max(series)
+        if code in snapshot and job.c['anchor_date'] in series and series[job.c['anchor_date']] != snapshot[code]:
+            raise ValueError('snapshot/history factor conflict: ' + code)
+        if code not in snapshot:
+            latest[code] = series[day]
+        lineage[code] = {'source': 'dated_snapshot' if code in snapshot else 'last_history_on_or_before_cutoff',
+                         'factor_date': job.c['anchor_date'] if code in snapshot else day,
+                         'history_sha256': sha(path)}
+        if index % 1000 == 0:
+            print('Prepared latest factors {}/{}'.format(index, len(paths)), flush=True)
+    output = job.paths['latest_factor_file']
+    save(output, latest)
+    save(output.with_suffix('.manifest.json'), {'anchor_date': job.c['anchor_date'],
+         'anchor_sha256': sha(job.paths['anchor_file']), 'output_sha256': sha(output),
+         'codes': lineage, 'snapshot_codes': len(snapshot), 'output_codes': len(latest),
+         'non_equity_history_files': non_equity_files})
+    return {'status': 'latest_factors_prepared', 'codes': len(latest),
+            'history_fallback_codes': sum(v['source'] != 'dated_snapshot' for v in lineage.values()),
+            'output': str(output)}
 
 
 def number(text, positive=False):
@@ -455,49 +523,21 @@ def build_year(job, year):
 
 
 
-def action_transform(job, code, date):
-    """Event-based affine qfq, checked against every factor-change date.
-
-    Cash/stock distributions are exact Tushare per-share values. A factor jump
-    absent from supported events (e.g. rights issue) blocks, never guessed.
-    """
-    wrapped, path = api_request(job, 'dividend', {'ts_code': code})
-    events = {}
-    for row in api_rows(wrapped):
-        ex = row.get('ex_date')
-        if not ex or not date < ex <= job.c['anchor_date']:
-            continue
-        if row.get('div_proc') != '\u5b9e\u65bd':
-            continue
-        cash = number(row.get('cash_div_tax') or 0)
-        stock = number(row.get('stk_div') or 0)
-        if cash == stock == 0:
-            continue
-        if ex in events and events[ex] != (cash, stock):
-            raise ValueError('ambiguous implemented distribution on ' + ex)
-        events[ex] = (cash, stock)
-    factors = job.factor_series(code)
-    changed = set()
-    previous = None
-    for day, value in sorted(factors.items()):
-        if previous is not None and value != previous and date < day <= job.c['anchor_date']:
-            changed.add(day)
-        previous = value
-    if changed != set(events):
-        raise ValueError('unsupported/missing company action dates: {} {}'.format(code, sorted(changed ^ set(events))))
-    with localcontext() as context:
-        context.prec = job.c['precision']
-        weight, offset = Decimal(1), Decimal(0)
-        for ex, (cash, stock) in sorted(events.items()):
-            divisor = 1 + stock
-            weight, offset = weight / divisor, (offset - cash) / divisor
-    return weight, offset, {'path': str(path), 'sha256': sha(path), 'events': sorted(events)}
 
 
 def legacy_record(job, code, date, raw, factor, anchor, metadata):
-    weight, offset, actions = action_transform(job, code, date)
-    return legacy_transform_record(job, code, date, raw, factor, anchor, metadata,
-                                   weight, offset), actions
+    with localcontext() as context:
+        context.prec = job.c['precision']
+        weight = factor / anchor
+    path = job.paths.get('latest_factor_file', job.paths['anchor_file'])
+    record = legacy_transform_record(job, code, date, raw, factor, anchor, metadata,
+                                     weight, Decimal(0))
+    lineage = getattr(job, 'prepared_factor_manifest', {}).get('codes', {}).get(code, {})
+    record[code.split('.')[0]]['i'].update({
+        'adjustment_anchor_date': job.c['anchor_date'],
+        'latest_adj_factor_date': lineage.get('factor_date', job.c['anchor_date']),
+        'latest_adj_factor_source': lineage.get('source', 'dated_snapshot')})
+    return record, {'path': str(path), 'sha256': sha(path)}
 
 
 def legacy_transform_record(job, code, date, raw, factor, anchor, metadata, weight, offset):
@@ -513,7 +553,7 @@ def legacy_transform_record(job, code, date, raw, factor, anchor, metadata, weig
                            'minute_amount': 'CNY_10000', 'daily_volume': 'lot_100_shares',
                            'daily_amount': 'CNY_10000', 'market_value': 'CNY_100000000',
                            'share_capital': 'shares_10000', 'turnover': 'percent'},
-                 'adjustment_basis': 'company_action_affine',
+                 'adjustment_basis': 'daily_adj_divided_by_latest_adj',
                  'adjustment_basis_uses_future_actions': True,
                  'adjustment_weight': weight, 'adjustment_offset': offset,
                  'adj_factor': factor, 'latest_adj_factor': anchor,
@@ -732,7 +772,7 @@ def sample(job, year, refresh=False):
              'dependencies': list(evidence.values()),
              'outputs': {p.name: sha(p) for p in sorted(stage.glob('hs_quant_base_*.json'))},
              'precision': job.c['precision'], 'raw_price_tolerance': job.c['raw_price_tolerance'],
-             'adjustment_method': 'implemented_cash_stock_actions_affine', 'format': 'legacy_i_d_11cols_volume_hands',
+             'adjustment_method': 'daily_adj_divided_by_latest_adj', 'format': 'legacy_i_d_11cols_volume_hands',
              'sample_only': True, 'manual_approval': False})
         if target.exists():
             # Refresh only our hash-verified sample, one data file; diagnostics live elsewhere.
@@ -840,8 +880,12 @@ def validate_sample(job, year):
                 continue
             with (job.paths['factor_dir'] / (code + '.csv')).open(encoding='utf-8-sig', newline='') as factors_file:
                 factor_map = {r['date']: Decimal(r['adj_factor']) for r in csv.DictReader(factors_file)}
-            with job.paths['anchor_file'].open(encoding=job.c['anchor_encoding'], newline='') as anchor_file:
-                anchor = next(Decimal(r['adj_factor']) for r in csv.DictReader(anchor_file) if r['code'] == code)
+            latest_path = job.paths.get('latest_factor_file')
+            if latest_path is not None:
+                anchor = json.loads(latest_path.read_text(encoding='utf-8'), parse_float=Decimal)[code]
+            else:
+                with job.paths['anchor_file'].open(encoding=job.c['anchor_encoding'], newline='') as anchor_file:
+                    anchor = next(Decimal(r['adj_factor']) for r in csv.DictReader(anchor_file) if r['code'] == code)
             source_days = {d: [] for d in selected}
             with archive.open(member) as raw, io.TextIOWrapper(raw, encoding=job.c['source_encoding'], newline='') as source:
                 for row in csv.DictReader(source):
@@ -856,11 +900,8 @@ def validate_sample(job, year):
                 ratio = rec['adjustment']['ratio']
                 offset = rec['adjustment']['offset']
                 factor = factor_map[date]
-                actions_response, _ = api_request(job, 'dividend', {'ts_code': code})
-                actions = {}
-                for event in api_rows(actions_response):
-                    if event.get('div_proc') == '\u5b9e\u65bd' and event.get('ex_date') and date < event['ex_date'] <= job.c['anchor_date']:
-                        actions[event['ex_date']] = (Decimal(str(event.get('cash_div_tax') or 0)), Decimal(str(event.get('stk_div') or 0)))
+                if abs(ratio - factor / anchor) > Decimal(job.c['ratio_tolerance']) or offset != 0:
+                    raise ValueError('output does not use historical/latest factor ratio')
                 max_replay = Decimal(0)
                 daily_basic_cache, _ = api_request(job, 'daily_basic', {'ts_code': code, 'trade_date': date})
                 basic_rows = api_rows(daily_basic_cache)
@@ -871,9 +912,7 @@ def validate_sample(job, year):
                         raise ValueError('minute timestamp differs')
                     for col, field in enumerate(FIELDS[:4], 1):
                         raw_price = Decimal(src[field])
-                        expected_price = raw_price
-                        for ex, (cash, bonus) in sorted(actions.items()):
-                            expected_price = (expected_price - cash) / (1 + bonus)
+                        expected_price = raw_price * factor / anchor
                         error = abs(dst[col] - expected_price)
                         replay_error = abs((dst[col] - offset) / ratio - raw_price)
                         if max(error, replay_error) > Decimal(job.c['raw_price_tolerance']):
@@ -940,13 +979,15 @@ def validate_sample(job, year):
 
 def main(argv=None):
     p = argparse.ArgumentParser(prog='quant-etl minute-history')
-    p.add_argument('command', choices=['inventory', 'features', 'sample', 'validate', 'budget', 'build', 'run'])
+    p.add_argument('command', choices=['prepare-factors', 'inventory', 'features', 'sample', 'validate', 'budget', 'build', 'run'])
     p.add_argument('--config', type=Path, default=Path(__file__).resolve().parents[4] / 'config/quant_etl.toml')
     p.add_argument('--year', type=int)
     p.add_argument('--refresh-sample', action='store_true', help='Replace only a hash-verified existing sample')
     args = p.parse_args(argv)
     job = Job(args.config)
-    if args.command == 'inventory':
+    if args.command == 'prepare-factors':
+        result = prepare_factors(job)
+    elif args.command == 'inventory':
         result = inventory(job)
     elif args.command == 'features':
         result = features(job)

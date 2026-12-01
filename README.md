@@ -143,12 +143,12 @@ requirements.txt
 
 ## 分钟历史任务（issue #3，预检与样本阶段）
 
-入口为 `python -m modules minute-history`，支持 inventory、features、sample、validate。
+入口为 `python -m modules minute-history`，先运行prepare-factors生成最新adj映射，再运行sample/validate；另支持inventory、features和budget。
 配置位于 tasks.minute_history，共享 token 与服务地址只留本地 credentials。
 先执行 [运行手册](docs/tasks/data_source/minute_history/runbook.md) 的步骤，审阅缺锚点、接口/字段覆盖及量额对照报告。
 当前已有2025有限样本，年度 build/run 尚未就绪且主动阻止；不能把接口探测或样本生成成功称为全量解析完成。
 
-当前截图复核样本为000001.SZ/20250102；按交易日输出，同一天只有一个hs_quant_base_YYYYMMDD.json，采用旧版i/d布局和11列分钟顺序。价格按已实施现金/送转行为组合的weight/offset计算，不能只用历史因子比值冒充客户端前复权。报告另存配置report_dir；配股等未核实行为和量额源差异仍阻止全量验收。
+按用户最新指定两步流程：prepare-factors读取最新截面及历史末条生成latest_adj_factor.json，解析时以daily_adj/latest_adj乘价格，offset固定0；不依赖公司行为。2025全部5,748只股票均匹配最新映射。5日样例已按新口径生成，旧现金平移截图价格结论不再适用；报告另存report_dir。容器i/d、11列分钟顺序和hs_quant_base_YYYYMMDD.json命名保持；年度生产仍待实现，量额源差异仍需核实。
 
 ### 常见问题对照
 

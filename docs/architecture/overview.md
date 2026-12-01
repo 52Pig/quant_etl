@@ -4,9 +4,9 @@
 
 ### minute_history 当前实现边界
 
-每日输出与原始归档分离：sample仅调用当日数值白名单moneyflow/margin_detail/stk_limit及block_trade汇总，并读取价格计算所需dividend依赖。i.features不承载历史事件/财报/席位列表或缓存索引。完整Tushare归档为后续独立模块，优先在原位复用已验证的dataset数据；不作为分钟sample的前置全量下载。
+每日输出与原始归档分离：sample只调用当日数值白名单moneyflow/margin_detail/stk_limit及block_trade汇总，价格读取历史adj及prepare-factors生成的最新映射。i.features不承载历史事件/财报/席位列表或缓存索引。完整Tushare归档为后续独立模块，优先在原位复用已验证的dataset数据。
 
-截图复核后：输出采用旧i/d布局，价格为逐次公司行为组合的仿射变换，日级保存weight/offset；现金平移不能用因子比值替代。报告移至独立report_dir，按交易日输出，同一天只有一个JSONL。当前包含000001.SZ的5个样本日，只有20250102已与用户截图认证；未支持事件及量额源差异继续阻止全量。
+用户指定两步流程后：先生成最新adj映射，再用daily_adj/latest_adj乘价格；日级weight保存比值、offset=0。已移除公司行为价格路径。旧截图认证只适用于已停用的现金平移版本，新版单独保留公式/回放及迁移差异报告。输出沿用i/d布局和日文件命名；当前仍为5日样本，年度依赖/解析/验收器未完成。
 
 新增 `src/modules/data_source/minute_history/pipeline.py`，共享CLI仅注册该模块，配置仍为唯一TOML，不复制因子任务实现。
 
@@ -16,7 +16,8 @@ flowchart LR
     C --> F[features: 有界Tushare探测]
     F --> K[独立目录的压缩响应缓存/字段清单]
     Z[只读年度ZIP] --> S[sample: 逐证券流式读取]
-    A[历史因子与固定锚点] --> S
+    A[历史因子与固定锚点] --> L[prepare-factors: 最新adj映射和来源清单]
+    L --> S
     K --> S
     S --> O[YYYY-sample JSONL: 行情和紧凑当日特征]
     S --> M[report_dir: manifest和依赖哈希]
@@ -30,7 +31,7 @@ flowchart LR
 ```
 
 调用：`modules.cli.main → minute_history.main → Job(TOML) → inventory / features / sample / validate_sample`。
-sample 调用 read_days、factor_series、daily_metadata、action_transform与legacy_transform_record；validate_sample 独立读取源CSV与公司行为逐次验算，不复用主转换公式。
+prepare_factors生成最新adj映射及哈希来源清单；sample调用read_days、factor_series、daily_metadata、legacy_record与legacy_transform_record；validate_sample独立读取源CSV、历史因子和映射验算比值与回放，不请求公司行为。
 API请求统一 api_request，稳定请求键缓存、超时/有界退避、秘密不进入缓存键。
 年度build/run目前主动拒绝，不能标为生产模块已经完成。样本原始量额来源精度与锚点缺口须先解决。
 

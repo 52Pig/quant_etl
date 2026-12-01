@@ -12,7 +12,7 @@
 
 ### 当前优先口径修正（替代下文旧纯比例方案）
 
-客户端截图证明现金分红需平移，当前按公司行为组合adjusted=raw*weight+offset，回放(raw=(adjusted-offset)/weight)，不再只保存因子比值。原始OHLC仍不重复存，量额不复权；旧纯乘法步骤作为历史规划，实施时必须按此修正及当前数据契约执行。
+用户最新明确采用原两步因子流程：先prepare-factors保存股票最新adj映射（截面缺代码回退同代码历史末条、保留日期/来源），再以当日adj/latest_adj乘价格；offset=0，不请求公司行为。替代之前现金平移方案，因此不再宣称匹配旧截图；独立公式/回放与迁移差异报告必须重做。原始OHLC不重复存，量额不复权。
 输出恢复旧{code:{i,d,code,name}}及11列分钟顺序，结果仅一个JSONL，审计报告另放report_dir。
 目前000001.SZ/20250102截图价格等已匹配；不支持的配股/缩股或异常因子日期阻止处理，不能为扩展样本跳过交叉核验。
 
@@ -104,6 +104,7 @@
 
 ### 8. 命令接口与交付核查（预检与样本已实现，年度仍未认证）
 建议统一入口，实际名称需在实现中固定并同步文档：
+- quant-etl minute-history prepare-factors --config config/quant_etl.toml
 - quant-etl minute-history inventory --config config/quant_etl.toml
 - quant-etl minute-history features --config config/quant_etl.toml
 - quant-etl minute-history sample --year 2025 --config config/quant_etl.toml

@@ -8,7 +8,7 @@ tasks.minute_history.features.enrich_training_samples=true开启紧凑日级分�
 
 i.features_schema_version=2，检查status/values/units；没有历史rows、缓存索引或training_ready保证。龙虎榜、技术指标及公告/财务明细暂不注入，原因及准入要求见data-contracts.md。结果feature_cutoff=after_close，必须处理实际披露延迟。
 
-成功依赖响应仍按请求键gzip缓存，manifest记录哈希。offline=true可禁止网络；缺缓存返回失败状态，不能据此认定当日无事件。复权所需dividend缓存仍保留；不因移除每日历史列表删除复现依赖。全量Tushare归档为后续独立任务，本次不执行。
+先执行prepare-factors生成latest_factor_file及旁边manifest。成功日级依赖按请求键gzip缓存，manifest记录哈希。offline=true禁止网络；缺缓存返回失败状态。复权只使用历史adj/最新映射，不请求dividend；已有缓存不删除。全量Tushare归档为后续独立任务，本次不执行。
 
 先按项目 README 安装 requirements；所有参数在唯一 TOML 的 tasks.minute_history，token/服务地址在本地 credentials。默认不批准年度全量。
 
@@ -27,7 +27,7 @@ i.features_schema_version=2，检查status/values/units；没有历史rows、缓
 - inventory 因缺锚点返回1是实际阻塞，不能据此进入年度全量；报告仍保留。
 - features 是配置的有限接口探测。接口失败记录在报告；退出0表示探测过程完成，不是所有历史特征获取成功。
 - sample 流式读取所选证券完整 ZIP 成员以核查 CRC/排序，只写所选日期；输出 YYYY-sample，通常拒绝覆盖。显式 --refresh-sample 仅替换由本任务生成且哈希仍匹配的样本，单次替换数据文件，诊断另放报告目录。
-- validate 是只读行情核验并写小型验收报告；量额源差异状态返回1，价格计算正确不代表整体验收通过。当前已按现金/送转行为仿射复权，不能仅用因子比值冒充客户端口径。
+- validate 是只读行情核验并写小型验收报告；量额源差异状态返回1，价格计算正确不代表整体验收通过。当前按daily_adj/latest_adj乘价格，不使用现金平移，也不宣称与其他客户端复权口径一致。
 - budget 按已生成样本的真实源/输出字节比外推各年，加配置的安全系数与剩余空间保留量；它是保守预估，不是严格上界，容量不足返回1。改变输出格式、字段或精度后必须重新评估。
 - 依赖缓存请求键不含秘密；成功响应压缩存储一次，失败不当空响应缓存。offline=true 时缺缓存立即失败，不请求网络。
 
@@ -52,9 +52,10 @@ build/run 有安全门槛：必须有样本自动通过、人工批准和特征�
 
 ## 本次修正与复核
 
-当前配置选择000001.SZ的5个日期，已恢复旧i/d容器和11列分钟顺序。四次现金分红合计1.207元，截图开高低收、涨幅和振幅均匹配；原量额仍有1股/5.375元源差异，自动验收如实返回1。
+当前配置选择000001.SZ的5个日期，保留旧i/d容器和11列分钟顺序，价格改用因子比值。20250102收盘约10.280659，旧现金平移版10.223已被替代；量额源差异仍保留，自动验收如实返回1。
 
 ```powershell
+.\.venv\Scripts\python.exe -m modules minute-history prepare-factors --config config\quant_etl.toml
 .\.venv\Scripts\python.exe -m modules minute-history sample --year 2025 --refresh-sample --config config\quant_etl.toml
 .\.venv\Scripts\python.exe -m modules minute-history validate --year 2025 --config config\quant_etl.toml
 ```
