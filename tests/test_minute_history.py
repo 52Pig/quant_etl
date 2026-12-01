@@ -9,12 +9,48 @@ from pathlib import Path
 from unittest.mock import patch
 
 from modules.data_source.minute_history.pipeline import (
-    Job, api_request, json_text, make_record, members, number, read_days, save,
-    sample, validate_sample, build_year, sha,
+    Job, api_request, json_text, legacy_transform_record, members, number, read_days, save,
+    sample, validate_sample, build_year, sha, action_transform,
 )
 
 
 class MinuteHistoryTests(unittest.TestCase):
+    def test_cash_dividend_chain_matches_user_screenshot(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            job = self.job(root)
+            dependency = root / 'actions.json'
+            dependency.write_text('{}')
+            fields = ['ex_date', 'div_proc', 'cash_div_tax', 'stk_div']
+            dates = ['20250612', '20251015', '20260612', '20260924']
+            items = [[date, '\u5b9e\u65bd', Decimal(cash), Decimal(0)]
+                     for date, cash in zip(dates, ['0.362', '0.236', '0.36', '0.249'])]
+            wrapped = {'response': {'data': {'fields': fields, 'items': items}}}
+            factors = dict(zip(['20250102'] + dates, map(Decimal, ['1', '2', '3', '4', '5'])))
+            with patch.object(job, 'factor_series', return_value=factors), \
+                    patch('modules.data_source.minute_history.pipeline.api_request', return_value=(wrapped, dependency)):
+                weight, offset, _ = action_transform(job, '000001.SZ', '20250102')
+            self.assertEqual((weight, offset), (Decimal(1), Decimal('-1.207')))
+            raw = [['09:31', *map(Decimal, ['11.73', '11.77', '11.39', '11.43', '181959700', '2102923083.375'])]]
+            result = legacy_transform_record(job, '000001.SZ', '20250102', raw, Decimal(1), Decimal(5),
+                     {'daily': {'values': {'pre_close': Decimal('11.7'), 'close': Decimal('11.43')}}}, weight, offset)
+            info = result['000001.SZ']['i']
+            self.assertEqual([info[f].quantize(Decimal('.01')) for f in ['bar_open','bar_high','bar_low','bar_close']],
+                             list(map(Decimal, ['10.52','10.56','10.18','10.22'])))
+            self.assertEqual(info['daily_pct_chg'].quantize(Decimal('.01')), Decimal('-2.57'))
+            self.assertEqual(info['amplitude_pct'].quantize(Decimal('.01')), Decimal('3.62'))
+
+    def test_unknown_factor_change_blocks_company_action_conversion(self):
+        with tempfile.TemporaryDirectory() as directory:
+            job = self.job(Path(directory))
+            p = Path(directory) / 'cached'
+            p.write_text('{}')
+            wrapped = {'response': {'data': {'fields': [], 'items': []}}}
+            with patch.object(job, 'factor_series', return_value={'20250102': Decimal(1), '20250612': Decimal(2)}), \
+                    patch('modules.data_source.minute_history.pipeline.api_request', return_value=(wrapped, p)):
+                with self.assertRaises(ValueError):
+                    action_transform(job, '000001.SZ', '20250102')
+
     def job(self, root):
         job = object.__new__(Job)
         import time
@@ -23,6 +59,7 @@ class MinuteHistoryTests(unittest.TestCase):
                  'execution': {'max_runtime_seconds': 30, 'max_rows_per_day': 600},
                  'features': {'offline': True}}
         job.paths = {'cache_dir': root / 'cache'}
+        job.reports = root / 'reports'
         job.credentials = {}
         return job
 
@@ -37,20 +74,29 @@ class MinuteHistoryTests(unittest.TestCase):
             job = self.job(Path(directory))
             rows = [['09:31', Decimal('11.73'), Decimal('11.77'), Decimal('11.72'),
                      Decimal('11.76'), Decimal('15044.999999999998'), Decimal('123456.78')]]
-            rec = make_record(job, '000001.SZ', '20250102', rows, Decimal('3'), Decimal('7'), {})
+            rec = legacy_transform_record(job, '000001.SZ', '20250102', rows, Decimal('3'), Decimal('7'),
+                {'daily': {'values': {'pre_close': Decimal('11.7'), 'close': Decimal('11.43')}}},
+                Decimal(1), Decimal('-1.207'))
             parsed = json.loads(json_text(rec), parse_float=Decimal)
-            self.assertEqual(parsed['minutes'][0][5:], rows[0][5:])
-            self.assertNotIn('open_raw', parsed)
-            self.assertEqual(parsed['adjustment']['anchor_date'], '20261130')
+            info = parsed['000001.SZ']['i']
+            minute = parsed['000001.SZ']['d'][0]
+            self.assertEqual(minute[5:7], rows[0][5:])
+            self.assertEqual(set(parsed['000001.SZ']), {'i', 'd', 'code', 'name'})
+            self.assertEqual(len(minute), 11)
+            self.assertEqual(minute[:5], ['20250102093100', Decimal('10.523'),
+                            Decimal('10.553'), Decimal('10.563'), Decimal('10.513')])
             with __import__('decimal').localcontext() as ctx:
                 ctx.prec = 60
-                self.assertLess(abs(parsed['minutes'][0][1] / parsed['adjustment']['ratio'] - rows[0][1]), Decimal('1e-35'))
+                self.assertEqual((minute[1] - info['adjustment_offset']) / info['adjustment_weight'], rows[0][1])
 
     def test_zero_volume_has_null_vwap(self):
         with tempfile.TemporaryDirectory() as directory:
             rows = [['09:31', *(Decimal(1) for _ in range(4)), Decimal(0), Decimal(0)]]
-            self.assertIsNone(make_record(self.job(Path(directory)), '000001.SZ', '20250102',
-                                         rows, Decimal(1), Decimal(1), {})['daily']['vwap_raw'])
+            rec = legacy_transform_record(self.job(Path(directory)), '000001.SZ', '20250102',
+                                         rows, Decimal(1), Decimal(1),
+                                         {'daily': {'values': {'pre_close': 1, 'close': 1}}},
+                                         Decimal(1), Decimal(0))
+            self.assertIsNone(rec['000001.SZ']['i']['vwap'])
 
     def test_bad_numeric_values_rejected(self):
         for text in ('NaN', 'Infinity', '-1'):
@@ -123,13 +169,15 @@ class MinuteHistoryTests(unittest.TestCase):
                           'supplier_amount_tolerance': '0'})
             job.c['execution']['min_free_bytes'] = 0
             daily = {'ts_code': '000001.SZ', 'trade_date': '20250102',
-                     'open': 1, 'high': 1, 'low': 1, 'close': 1,
+                     'open': 1, 'high': 1, 'low': 1, 'close': 1, 'pre_close': 1,
                      'vol': Decimal('0.02'), 'amount': Decimal('0.002')}
             dependency = root / 'daily.json'
             dependency.write_text('{}', encoding='utf-8')
             with zipfile.ZipFile(root / '2025.zip', 'w') as z:
                 z.writestr('2025/000001.SZ.csv', 'trade_time,open,high,low,close,vol,amount\n2025-01-02 09:31:00,1,1,1,1,2,2\n')
-            with patch('modules.data_source.minute_history.pipeline.daily_metadata',
+            with patch('modules.data_source.minute_history.pipeline.action_transform',
+                       return_value=(Decimal(1), Decimal(0), {'path': str(dependency), 'sha256': sha(dependency), 'events': []})), \
+                 patch('modules.data_source.minute_history.pipeline.daily_metadata',
                        return_value=({'daily': {'values': daily}},
                                      [{'path': str(dependency), 'sha256': sha(dependency)}])):
                 result = sample(job, 2025)

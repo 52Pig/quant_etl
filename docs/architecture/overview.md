@@ -4,6 +4,8 @@
 
 ### minute_history 当前实现边界
 
+截图复核后：输出采用旧i/d布局，价格为逐次公司行为组合的仿射变换，日级保存weight/offset；现金平移不能用因子比值替代。报告移至独立report_dir，结果目录只有一个JSONL。当前仅认证000001.SZ/20250102价格样本；未支持事件及量额源差异继续阻止全量。
+
 新增 `src/modules/data_source/minute_history/pipeline.py`，共享CLI仅注册该模块，配置仍为唯一TOML，不复制因子任务实现。
 
 ```mermaid
@@ -25,7 +27,7 @@ flowchart LR
 ```
 
 调用：`modules.cli.main → minute_history.main → Job(TOML) → inventory / features / sample / validate_sample`。
-sample 调用 read_days、factor_series、daily_metadata、make_record；validate_sample 独立读取源CSV并验算，不复用make_record公式。
+sample 调用 read_days、factor_series、daily_metadata、action_transform与legacy_transform_record；validate_sample 独立读取源CSV与公司行为逐次验算，不复用主转换公式。
 API请求统一 api_request，稳定请求键缓存、超时/有界退避、秘密不进入缓存键。
 年度build/run目前主动拒绝，不能标为生产模块已经完成。样本原始量额来源精度与锚点缺口须先解决。
 
