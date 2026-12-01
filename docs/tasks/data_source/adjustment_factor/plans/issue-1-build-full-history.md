@@ -10,7 +10,7 @@
 - 不猜测短代码归属，不为未出现的证券或日期填造记录。
 - 当前离线处理，不依赖 Tushare 服务可用性。
 
-输入、输出、截止日全部来自 `config/quant_etl.json`，具体格式见 [DATA_CONTRACTS](DATA_CONTRACTS.md)，执行命令见 [RUNBOOK](RUNBOOK.md)。
+输入、输出、截止日全部来自 `config/quant_etl.json`，具体格式见 [DATA_CONTRACTS](../data-contracts.md)，执行命令见 [RUNBOOK](../runbook.md)。
 
 ## 2. 执行阶段
 
@@ -51,10 +51,10 @@
 
 证券最新日期不同不能直接视为缺失，历史退市等情形需要按业务范围解释。当前结果尚不包含对交易日历的逐证券完整性核查，也不构成对外部供应商因子逐值一致性的证明。
 
-目录重构与文档更新没有重跑这批数据。实现与验收历史见 [issue #1 变更记录](changes/issue-1.md)。
+目录重构与文档更新没有重跑这批数据。实现与验收历史见 [issue #1 变更记录](../../../../changes/issue-1.md)。
 
 ## 5. 代码与部署验证
 
 测试采用临时合成数据，覆盖新增证券、文件名/代码归属、错误归档、冲突拒绝、非有限数、精度、短代码、配置编码和入口兼容性。部署验证还需在新建虚拟环境安装 requirements，验证 pip check 和两种入口，避免只依赖开发机器的 PYTHONPATH。
 
-CI 使用 Windows / Python 3.9、3.13 矩阵。配置了某个 CI 版本不代表本机已验证该解释器；远端结果应以 Actions 状态为准。每次实现变更需在 [CHANGELOG](../CHANGELOG.md) 和对应任务记录中写清本次实际执行的检查，不复制旧结果冒充新结果。
+CI 使用 Windows / Python 3.9、3.13 矩阵。配置了某个 CI 版本不代表本机已验证该解释器；远端结果应以 Actions 状态为准。每次实现变更需在 [CHANGELOG](../../../../../CHANGELOG.md) 和对应任务记录中写清本次实际执行的检查，不复制旧结果冒充新结果。

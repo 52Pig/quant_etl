@@ -36,9 +36,15 @@
   modules, config/interface/data impact, actual verification and open limits.
   Reference earlier commits where useful; do not fabricate the current
   commit's self-referential hash before it exists.
-- Keep README deployment steps, RUNBOOK commands, DATA_CONTRACTS,
-  EXECUTION_PLAN and ARCHITECTURE consistent with implementation. Update data
-  flow and call graphs when relationships change.
+- Put shared architecture under `docs/architecture/`, task manuals/contracts
+  under `docs/tasks/<domain>/<task>/`, and each execution plan under that
+  task's `plans/issue-N-<purpose>.md`. Use descriptive lowercase kebab-case
+  filenames; domain/task directory names mirror source module names.
+- Do not overwrite one task's plan for a different issue. Maintain the shared
+  `docs/README.md` index and update links when adding or moving documents.
+- Keep README deployment steps, task runbooks/contracts/plans and architecture
+  consistent with implementation. Update data flow and call graphs when
+  relationships change.
 - Verify documented installation with a clean virtual environment when changing
   packaging/setup. Distinguish configured CI coverage from observed results.
 - Do not claim CSV structure checks prove trading-calendar completeness or

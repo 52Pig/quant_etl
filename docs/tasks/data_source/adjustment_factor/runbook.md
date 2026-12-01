@@ -1,6 +1,6 @@
 # 运行手册
 
-安装、配置字段和环境要求以 [README](../README.md) 为入口；数据格式见[数据契约](DATA_CONTRACTS.md)。所有示例在仓库根目录使用项目虚拟环境执行。
+安装、配置字段和环境要求以 [README](../../../../README.md) 为入口；数据格式见[数据契约](data-contracts.md)。所有示例在仓库根目录使用项目虚拟环境执行。
 
 ## 1. 执行前检查
 
@@ -74,4 +74,4 @@ python src\modules\data_source\adjustment_factor\pipeline.py validate --config c
 
 ## 7. 记录执行结果
 
-记录代码分支/提交、配置日期范围、输入文件数量、manifest 路径、退出码与校验摘要。真实数据执行证据保留在本地；只将非秘密摘要写入 [任务变更记录](changes/issue-1.md)，并更新 [CHANGELOG](../CHANGELOG.md)。输入变更后旧验收结果不能直接当作新一轮结果。
+记录代码分支/提交、配置日期范围、输入文件数量、manifest 路径、退出码与校验摘要。真实数据执行证据保留在本地；只将非秘密摘要写入 [任务变更记录](../../../changes/issue-1.md)，并更新 [CHANGELOG](../../../../CHANGELOG.md)。输入变更后旧验收结果不能直接当作新一轮结果。

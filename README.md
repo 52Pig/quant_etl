@@ -6,12 +6,14 @@
 
 ## 文档导航
 
+完整目录见 [文档索引](docs/README.md)。任务文档按领域和任务归档，执行计划再按 issue 单独命名。
+
 | 文档 | 用途 |
 | --- | --- |
-| [架构设计](docs/ARCHITECTURE.md) | 模块边界、数据流向图、调用关系图和扩展方法 |
-| [数据契约](docs/DATA_CONTRACTS.md) | 输入格式、合并规则、输出与 manifest 的含义 |
-| [运行手册](docs/RUNBOOK.md) | 构建、校验、进度、失败恢复和日常操作 |
-| [执行与验收计划](docs/EXECUTION_PLAN.md) | 本任务范围、验收标准、已有结果和验证边界 |
+| [架构设计](docs/architecture/overview.md) | 模块边界、数据流向图、调用关系图和扩展方法 |
+| [数据契约](docs/tasks/data_source/adjustment_factor/data-contracts.md) | 输入格式、合并规则、输出与 manifest 的含义 |
+| [运行手册](docs/tasks/data_source/adjustment_factor/runbook.md) | 构建、校验、进度、失败恢复和日常操作 |
+| [执行与验收计划](docs/tasks/data_source/adjustment_factor/plans/issue-1-build-full-history.md) | 本任务范围、验收标准、已有结果和验证边界 |
 | [版本变更](CHANGELOG.md) | 按版本归纳的变更摘要 |
 | [issue #1 变更记录](docs/changes/issue-1.md) | 修改原因、涉及文件、提交和验证结果 |
 | [开发约定](AGENTS.md) | 分支、模块、配置、测试及变更记录要求 |
@@ -85,7 +87,7 @@ notepad config\quant_etl.json
 1. 基准目录包含历史 CSV，必要列为 `code,date,adj_factor`，记录日期不晚于配置的基准截止日。
 2. 快照根目录下放置 `YYYY-MM-DD.zip`，每个 ZIP 只有一个非目录成员 CSV；记录日期必须与 ZIP 名称对应。
 3. 配置的快照截止日必须有可用 ZIP。基准之后新增的证券会自动生成新文件，不要求事先存在基准 CSV。
-4. 合并按行内证券代码归属，不按源文件名猜测代码。短代码、历史代码与重复归档规则见[数据契约](docs/DATA_CONTRACTS.md)。
+4. 合并按行内证券代码归属，不按源文件名猜测代码。短代码、历史代码与重复归档规则见[数据契约](docs/tasks/data_source/adjustment_factor/data-contracts.md)。
 
 ## 5. 执行与验收
 
@@ -103,7 +105,7 @@ if ($LASTEXITCODE -ne 0) { throw "校验失败，请检查输出" }
 
 命令失败返回非零退出码；仅看到 CSV 或进度日志不代表成功。正式验收需同时确认退出码、完整 manifest 和独立校验结果。输出已存在时拒绝覆盖；需要重建时，应先明确保留或清理旧输出的策略，不能直接在正式文件上追加修改。
 
-详细故障处理、日志与终止方法见[运行手册](docs/RUNBOOK.md)。独立校验检查结构及 manifest 一致性，不代表已经对照交易日历或外部行情源逐项核实。
+详细故障处理、日志与终止方法见[运行手册](docs/tasks/data_source/adjustment_factor/runbook.md)。独立校验检查结构及 manifest 一致性，不代表已经对照交易日历或外部行情源逐项核实。
 
 ## 6. 开发与持续集成
 

@@ -14,6 +14,8 @@
 
 ### Changed
 
+- 文档按公共架构与任务领域分目录；执行计划使用 plans/issue-N-<purpose>.md，新增文档索引，避免任务增多后覆盖同名全局计划。
+
 - 统一 CLI 根据注册表分发任务；复权处理位于 src/modules/data_source/adjustment_factor/pipeline.py。
 - 路径、日期、编码、文件规则、超时和进度参数统一由配置提供。
 - CI 先升级 pip，通过 requirements 安装并检查依赖、入口、测试与语法；限制安装重试和作业总时间。
