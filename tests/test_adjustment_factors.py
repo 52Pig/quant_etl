@@ -6,7 +6,9 @@ import zipfile
 from pathlib import Path
 
 from modules.data_source.adjustment_factor.pipeline import AdjustmentFactorConfig, build, validate
-from modules.data_source.adjustment_factor.pipeline import _insert, load_config, tomllib
+from modules.data_source.adjustment_factor.pipeline import (
+    _insert, load_config, tomllib, read_snapshot, select_snapshot_archives,
+)
 from modules.cli import main
 
 
@@ -30,6 +32,31 @@ def write_snapshot(root, date, rows, month=None):
 
 
 class BuildTest(unittest.TestCase):
+    def test_snapshot_rejects_empty_and_missing_schema(self):
+        with tempfile.TemporaryDirectory() as directory:
+            archive = Path(directory) / "2025-08-25.zip"
+            for payload in ("", "wrong,columns\n", "code,date,adj_factor\n"):
+                with zipfile.ZipFile(archive, "w") as target:
+                    target.writestr("snapshot.csv", payload.encode("gb18030"))
+                with self.assertRaises(ValueError):
+                    read_snapshot(archive)
+
+    def test_three_archives_choose_unique_correct_month_independent_of_order(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for folder in ("a/2025-07", "b/2025-06", "z/2025-08"):
+                parent = root / folder
+                parent.mkdir(parents=True)
+                (parent / "2025-08-25.zip").touch()
+            archives, rejected = select_snapshot_archives(root, "20250822", "20250825")
+            self.assertEqual(archives, [root / "z/2025-08/2025-08-25.zip"])
+            self.assertEqual(len(rejected), 2)
+            duplicate = root / "other/2025-08"
+            duplicate.mkdir(parents=True)
+            (duplicate / "2025-08-25.zip").touch()
+            with self.assertRaises(ValueError):
+                select_snapshot_archives(root, "20250822", "20250825")
+
     def test_toml_literal_windows_paths_comments_and_credentials(self):
         template = Path(__file__).resolve().parents[1] / "config" / "quant_etl.example.toml"
         with tempfile.TemporaryDirectory() as directory:

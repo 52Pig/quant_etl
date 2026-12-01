@@ -130,6 +130,7 @@ def read_snapshot(
     if not match:
         raise ValueError("invalid snapshot archive name: {}".format(path))
     date = "".join(match.groups())
+    datetime.strptime(date, "%Y%m%d")
     with zipfile.ZipFile(str(path)) as archive:
         bad = archive.testzip()
         if bad:
@@ -139,7 +140,10 @@ def read_snapshot(
             raise ValueError("{}: expected one CSV member".format(path))
         payload = archive.read(names[0]).decode(encoding)
     rows_by_code = {}
-    for line, row in enumerate(csv.DictReader(io.StringIO(payload)), 2):
+    reader = csv.DictReader(io.StringIO(payload))
+    if not reader.fieldnames or not {"code", "date", "adj_factor"}.issubset(reader.fieldnames):
+        raise ValueError("{}: invalid snapshot columns".format(path))
+    for line, row in enumerate(reader, 2):
         context = "{}:{}".format(path, line)
         source_code = str(row.get("code") or "").strip().upper()
         if SHORT_CODE_RE.fullmatch(source_code):
@@ -164,11 +168,14 @@ def read_snapshot(
             raise ValueError("{}: conflicting duplicate code {}".format(path, item.code))
         rows_by_code[item.code] = item
     rows = list(rows_by_code.values())
+    if not rows:
+        raise ValueError("{}: snapshot has no valid securities".format(path))
     return date, rows, sha256_file(path)
 
 
 def select_snapshot_archives(root: Path, cutoff: str, end: str,
                              pattern: str = "*.zip") -> Tuple[List[Path], List[dict]]:
+    candidates: Dict[str, List[Path]] = defaultdict(list)
     selected: Dict[str, Path] = {}
     rejected: List[dict] = []
     for path in sorted(root.rglob(pattern)):
@@ -178,20 +185,20 @@ def select_snapshot_archives(root: Path, cutoff: str, end: str,
         date = "".join(match.groups())
         if not cutoff < date <= end:
             continue
-        expected_month = "{}-{}".format(date[:4], date[4:6])
-        month_matches = path.parent.name == expected_month
-        current = selected.get(date)
-        if current is None:
-            selected[date] = path
+        datetime.strptime(date, "%Y%m%d")
+        candidates[date].append(path)
+    for date, paths in sorted(candidates.items()):
+        if len(paths) == 1:
+            selected[date] = paths[0]
             continue
-        current_matches = current.parent.name == expected_month
-        if month_matches and not current_matches:
-            rejected.append({"path": str(current), "reason": "directory month does not match snapshot date"})
-            selected[date] = path
-        elif current_matches and not month_matches:
-            rejected.append({"path": str(path), "reason": "directory month does not match snapshot date"})
-        else:
-            raise ValueError("ambiguous snapshots for {}: {}, {}".format(date, current, path))
+        expected_month = "{}-{}".format(date[:4], date[4:6])
+        matching = [path for path in paths if path.parent.name == expected_month]
+        if len(matching) != 1:
+            raise ValueError("ambiguous snapshots for {}: {}".format(date, paths))
+        selected[date] = matching[0]
+        for path in paths:
+            if path != matching[0]:
+                rejected.append({"path": str(path), "reason": "directory month does not match snapshot date"})
     paths = [selected[date] for date in sorted(selected)]
     return paths, rejected
 
