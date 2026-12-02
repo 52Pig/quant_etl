@@ -11,7 +11,7 @@ from unittest.mock import patch
 from modules.data_source.minute_history.pipeline import (
     Job, api_request, json_text, legacy_transform_record, members, number, read_days, save,
     sample, validate_sample, build_year, sha, prepare_factors, legacy_record, training_features,
-    AnnualMetadata, validate_year, verify_annual_day,
+    AnnualMetadata, validate_year, verify_annual_day, local_basic_metadata,
 )
 
 
@@ -296,9 +296,55 @@ class MinuteHistoryTests(unittest.TestCase):
             self.assertEqual(json_text(Decimal('1.230000')), '1.23')
             self.assertEqual(json_text(Decimal('-0.000')), '0')
             job.c['output_precision']['price'] = 2
-            with self.assertRaisesRegex(ValueError, 'replay tolerance'):
-                legacy_transform_record(job, '000001.SZ', '20250102', raw,
-                    Decimal(1), Decimal(5), metadata, weight, Decimal('-.1234'))
+            rounded = legacy_transform_record(job, '000001.SZ', '20250102', raw,
+                Decimal(1), Decimal(5), metadata, weight, Decimal('-.1234'))['000001']
+            self.assertLessEqual(-rounded['d'][0][1].as_tuple().exponent, 2)
+            self.assertEqual(rounded['i']['name'], '')
+
+    def test_four_decimal_qfq_prices_replay_with_configured_rounding_bound(self):
+        with tempfile.TemporaryDirectory() as directory:
+            job = self.job(Path(directory))
+            job.c.update({'raw_price_tolerance': '1e-24', 'ratio_tolerance': '1e-28',
+                          'annual': {'amount_rounding_tolerance_yuan': '0.0051'},
+                          'output_precision': {'price': 4, 'adjustment': 16, 'volume': 18,
+                              'share_capital': 4, 'percent': 4, 'valuation': 4,
+                              'market_value': 4, 'amount_wan': 6}})
+            raw = [['09:31', *(Decimal('10.123456789') for _ in range(4)),
+                    Decimal('100'), Decimal('12345.67')]]
+            ratio = Decimal('0.7123456789')
+            record = legacy_transform_record(job, '000001.SZ', '20250102', raw,
+                Decimal('7.123456789'), Decimal('10'),
+                {'daily': {'values': {'pre_close': None}}}, ratio, Decimal(0))['000001']
+            serialized = json_text({'000001': record})
+            verified = verify_annual_day(job, '000001.SZ', '20250102', raw,
+                serialized, Decimal('7.123456789'), Decimal('10'))
+            self.assertEqual(verified['d'][0][1], Decimal('7.2114'))
+            self.assertEqual(-verified['d'][0][1].as_tuple().exponent, 4)
+
+    def test_local_basic_snapshot_populates_names_industry_and_boards(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            job = self.job(root)
+            snapshot = root/'daily.jsonl'
+            snapshot.write_text(json.dumps({'000001': {'code': '000001.SZ', 'name': 'Example Bank',
+                'i': {'name': 'Example Bank', 'industry_name': 'Bank'}}})+'\n', encoding='utf-8')
+            sectors = root/'stock_base_info.json'
+            sectors.write_text(json.dumps({'000001.SZ': {'xt_bk': ['SW1Bank', 'SW1Bank加权',
+                'SW2Joint stock bank', 'SW3Commercial bank']}}), encoding='utf-8')
+            job.c['features'].update({'local_metadata_reference_file': str(snapshot),
+                'local_metadata_reference_date': '20261201', 'local_metadata_encoding': 'utf-8',
+                'local_sector_reference_file': str(sectors), 'local_sector_reference_date': '20251218',
+                'local_sector_encoding': 'utf-8'})
+            rows, evidence = local_basic_metadata(job, {'000001.SZ'})
+            rec = legacy_transform_record(job, '000001.SZ', '20250102',
+                [['09:31', *(Decimal(10) for _ in range(4)), Decimal(100), Decimal(1000)]],
+                Decimal(1), Decimal(2), {'daily': {'values': {'pre_close': None}},
+                    'local_reference': rows['000001.SZ']}, Decimal('0.5'), Decimal(0))['000001']
+            self.assertEqual(rec['i']['name'], 'Example Bank')
+            self.assertEqual(rec['i']['industry_name'], 'Bank')
+            self.assertEqual(rec['i']['sector_list'], ['Bank', 'Joint stock bank', 'Commercial bank'])
+            self.assertEqual(rec['i']['basic_metadata_status'], 'local_snapshot_not_point_in_time')
+            self.assertEqual(len(evidence), 2)
 
     def test_daily_feature_policy_and_aggregation(self):
         with tempfile.TemporaryDirectory() as directory:

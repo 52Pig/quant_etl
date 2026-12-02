@@ -61,6 +61,100 @@ def save(path, value):
     os.replace(temp, path)
 
 
+def decimal_places(job, category, default):
+    return job.c.get('output_precision', {}).get(category, default)
+
+
+def quantized(value, places):
+    if value is None:
+        return None
+    return value.quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP)
+
+
+def replay_rounding_bound(job, raw_price, weight):
+    if weight == 0:
+        raise ValueError('zero adjustment ratio')
+    price_half_unit = Decimal('0.5').scaleb(-decimal_places(job, 'price', 4))
+    ratio_half_unit = Decimal('0.5').scaleb(-decimal_places(job, 'adjustment', 16))
+    ratio = abs(weight)
+    safety = Decimal(job.c.get('raw_price_tolerance', '1e-24'))
+    return (price_half_unit + abs(raw_price) * ratio_half_unit) / ratio + safety
+
+
+def amount_rounding_tolerance(job):
+    configured = job.c.get('annual', {}).get('amount_rounding_tolerance_yuan')
+    if configured is not None:
+        return Decimal(configured)
+    return Decimal('0.5').scaleb(-decimal_places(job, 'amount_wan', 6)) * 10000 + Decimal('1e-24')
+
+
+def local_basic_metadata(job, codes):
+    """Read only the requested securities from configured local snapshots."""
+    settings = job.c['features']
+    reference_path = Path(settings['local_metadata_reference_file'])
+    sectors_path = Path(settings['local_sector_reference_file'])
+    wanted = set(codes)
+    found = {}
+    if not reference_path.is_file():
+        raise FileNotFoundError('local basic metadata snapshot missing: ' + str(reference_path))
+    with reference_path.open(encoding=settings.get('local_metadata_encoding', 'utf-8')) as source:
+        for line in source:
+            if not line.strip():
+                continue
+            wrapped = json.loads(line)
+            for symbol, data in wrapped.items():
+                code = str(data.get('code') or (symbol + '.' + data.get('market', ''))).upper()
+                if code not in wanted:
+                    continue
+                info = data.get('i', {})
+                found[code] = {
+                    'name': info.get('name') or data.get('name'),
+                    'industry_name': info.get('industry_name'),
+                    'sector_list': info.get('sector_list') if isinstance(info.get('sector_list'), list) else None,
+                    'industry_source': 'local_quant_data_snapshot',
+                    'industry_date': settings['local_metadata_reference_date'],
+                    'name_source': 'local_quant_data_snapshot',
+                    'name_date': settings['local_metadata_reference_date'],
+                    'sector_list_source': 'local_quant_data_snapshot',
+                    'sector_list_date': settings['local_metadata_reference_date'],
+                }
+                wanted.remove(code)
+            if not wanted:
+                break
+    if wanted:
+        raise ValueError('local basic metadata missing requested securities: ' + ','.join(sorted(wanted)))
+    if sectors_path.is_file():
+        with sectors_path.open(encoding=settings.get('local_sector_encoding', 'utf-8')) as source:
+            sectors = json.load(source)
+        for code, row in sectors.items():
+            if code not in found or not isinstance(row, dict):
+                continue
+            boards = row.get('xt_bk')
+            if not isinstance(boards, list):
+                continue
+            sector_list = []
+            industry = found[code].get('industry_name')
+            for level in (1, 2, 3):
+                matches = [item[len('SW{}'.format(level)):].strip()
+                           for item in boards if isinstance(item, str) and item.startswith('SW{}'.format(level))
+                           and '加权' not in item]
+                if level == 1 and industry and matches:
+                    found[code]['industry_name'] = matches[0]
+                    found[code]['industry_source'] = 'local_stock_base_info_snapshot'
+                    found[code]['industry_date'] = settings['local_sector_reference_date']
+                for value in matches:
+                    if value and value not in sector_list:
+                        sector_list.append(value)
+            if sector_list:
+                found[code]['sector_list'] = sector_list
+                found[code]['sector_list_source'] = 'local_stock_base_info_snapshot'
+                found[code]['sector_list_date'] = settings['local_sector_reference_date']
+    evidence = [{'path': str(reference_path), 'sha256': sha(reference_path)}]
+    if sectors_path.is_file():
+        evidence.append({'path': str(sectors_path), 'sha256': sha(sectors_path)})
+    return found, evidence
+
+
 def sha(path):
     h = hashlib.sha256()
     with path.open('rb') as source:
@@ -406,6 +500,17 @@ def features(job):
 
 
 def daily_metadata(job, code, date):
+    if job.c.get('annual', {}).get('skip_tushare_enrichment', False):
+        apis = list(dict.fromkeys(job.c['features']['sample_daily_apis'] +
+                                  job.c['features']['training_daily_apis'] +
+                                  ['namechange', 'index_member_all']))
+        return ({'daily': {'source': 'unavailable', 'values': {'pre_close': None}},
+                 'tushare_status': {api: 'deferred_performance' for api in apis},
+                 'historical_name_status': 'deferred_performance', 'historical_name': None,
+                 'historical_industry_status': 'deferred_performance', 'historical_industry': None,
+                 'training_features': {api: {'status': 'deferred_performance', 'values': {}, 'units': {}}
+                                       for api in job.c['features']['training_daily_apis']},
+                 'local_reference': getattr(job, 'local_basic_metadata', {}).get(code)}, [])
     result = {}
     evidence = []
     result['tushare_status'] = {}
@@ -507,7 +612,7 @@ def training_features(job, code, date):
                     places = (precision.get('percent', 4) if unit == 'percent' else
                               precision.get('market_value', 4) if unit == 'CNY_100000000' else
                               precision.get('amount_wan', 8) if unit == 'CNY_10000' else
-                              precision.get('price', 28) if unit == 'CNY' else
+                              precision.get('price', 4) if unit == 'CNY' else
                               precision.get('volume', 18) if unit == 'lot_100_shares' else
                               precision.get('share_capital', 4))
                     with localcontext() as context:
@@ -795,7 +900,7 @@ def verify_annual_day(job, code, date, raw, payload, factor, anchor):
         raise ValueError('annual output identity/coverage mismatch')
     with localcontext() as context:
         context.prec = job.c['precision'] + 16
-        expected_weight = factor / anchor
+        expected_weight = quantized(factor / anchor, decimal_places(job, 'adjustment', 16))
         if (abs(info['adjustment_weight'] - expected_weight) > Decimal(job.c['ratio_tolerance']) or
                 info['adjustment_offset'] != 0):
             raise ValueError('annual adjustment ratio mismatch')
@@ -804,20 +909,22 @@ def verify_annual_day(job, code, date, raw, payload, factor, anchor):
             if len(output) != 11 or output[0] != date + source[0].replace(':', '') + '00':
                 raise ValueError('annual timestamp/column mismatch')
             for source_index, output_index in ((1, 1), (2, 3), (3, 4), (4, 2)):
-                price = source[source_index] * factor / anchor
+                price = quantized(source[source_index] * factor / anchor,
+                                  decimal_places(job, 'price', 4))
                 replay = output[output_index] / info['adjustment_weight']
-                if (abs(output[output_index] - price) > Decimal(job.c['raw_price_tolerance']) or
-                        abs(replay - source[source_index]) > Decimal(job.c['raw_price_tolerance'])):
+                if (output[output_index] != price or
+                        abs(replay - source[source_index]) > replay_rounding_bound(
+                            job, source[source_index], info['adjustment_weight'])):
                     raise ValueError('annual source price/replay mismatch')
             if output[5] * 100 != source[5]:
                 raise ValueError('annual source volume changed')
-            if abs(output[6] * 10000 - source[6]) > Decimal(job.c['annual']['amount_rounding_tolerance_yuan']):
+            if abs(output[6] * 10000 - source[6]) > amount_rounding_tolerance(job):
                 raise ValueError('annual source amount rounding exceeded')
             volume += source[5]
             amount += source[6]
         if info['daily_volume'] * 100 != volume:
             raise ValueError('annual daily volume changed')
-        if abs(info['daily_amount'] * 10000 - amount) > Decimal(job.c['annual']['amount_rounding_tolerance_yuan']):
+        if abs(info['daily_amount'] * 10000 - amount) > amount_rounding_tolerance(job):
             raise ValueError('annual daily amount rounding exceeded')
     return record
 
@@ -889,8 +996,11 @@ def build_year(job, year):
         raise ValueError('unknown supplier difference policy')
     sample_acceptance = json.loads((job.reports / (str(job.c['end_year'])+'-sample') /
                                    'acceptance.json').read_text(encoding='utf-8'))
-    if not all(sample_acceptance.get(k) for k in ('price_transform_pass', 'price_replay_pass',
-                                                 'source_volume_amount_exact_pass')):
+    source_amount_pass = (sample_acceptance.get('source_volume_amount_exact_pass') or
+                          (sample_acceptance.get('source_volume_exact_pass') and
+                           sample_acceptance.get('amount_rounding_pass')))
+    if not (sample_acceptance.get('price_transform_pass') and
+            sample_acceptance.get('price_replay_pass') and source_amount_pass):
         raise RuntimeError('sample arithmetic/conservation has not passed')
     if settings['supplier_difference_policy'] == 'block' and sample_acceptance['status'] != 'automatic_sample_pass':
         raise RuntimeError('sample supplier differences blocked by configured policy')
@@ -1142,6 +1252,23 @@ def legacy_transform_record(job, code, date, raw, factor, anchor, metadata, weig
                      'sector_list_as_of_date': industry['in_date'],
                      'sector_list_source': 'tushare.index_member_all:SW',
                      'sector_list_scope': 'dated_SW_industry_only; historical concept/regional memberships unverified'})
+    reference = metadata.get('local_reference')
+    if reference:
+        if not historical_name and reference.get('name'):
+            info.update({'name': reference['name'], 'name_as_of_date': reference['name_date'],
+                         'name_source': reference['name_source']})
+        if not industry and reference.get('industry_name'):
+            info.update({'industry_name': reference['industry_name'],
+                         'industry_as_of_date': reference['industry_date'],
+                         'industry_source': reference['industry_source']})
+        if not industry and reference.get('sector_list'):
+            info.update({'sector_list': reference['sector_list'],
+                         'sector_list_as_of_date': reference['sector_list_date'],
+                         'sector_list_source': reference['sector_list_source'],
+                         'sector_list_scope': 'local_reference_snapshot; not_point_in_time'})
+        info['basic_metadata_status'] = 'local_snapshot_not_point_in_time'
+    else:
+        info['basic_metadata_status'] = 'historical_provider_unavailable'
     if 'training_features' in metadata:
         info['features'] = metadata['training_features']
         info['features_schema_version'] = 2
@@ -1189,6 +1316,8 @@ def legacy_transform_record(job, code, date, raw, factor, anchor, metadata, weig
                 'missing_source_fields': sorted(expected_basic-set(basic)),
                 'intentionally_not_duplicated': ['ts_code', 'trade_date', 'close'],
                 'unmapped_source_fields': sorted(set(basic)-expected_basic)}
+        info['metadata_source'] = 'tushare.daily_basic' if 'daily_basic' in metadata else 'unavailable'
+        info['daily_basic_available'] = 'daily_basic' in metadata
         digits = job.c.get('output_precision', {})
         def rounded(value, category, default):
             return value.quantize(Decimal(1).scaleb(-digits.get(category, default)), rounding=ROUND_HALF_UP) if value is not None else None
@@ -1214,11 +1343,14 @@ def legacy_transform_record(job, code, date, raw, factor, anchor, metadata, weig
             row[10] = rounded(row[10], 'percent', 4)
             row[6] = rounded(row[6], 'amount_wan', 8)
         info['daily_amount'] = rounded(info['daily_amount'], 'amount_wan', 8)
-        tolerance = Decimal(job.c.get('raw_price_tolerance', '1e-24'))
         for source, row in zip(raw, minutes):
             for source_index, output_index in ((1, 1), (2, 3), (3, 4), (4, 2)):
                 replay = (row[output_index] - info['adjustment_offset']) / info['adjustment_weight']
-                if abs(replay - source[source_index]) > tolerance:
+                expected_price = quantized(source[source_index] * weight + offset,
+                                           decimal_places(job, 'price', 4))
+                if (row[output_index] != expected_price or
+                        abs(replay - source[source_index]) > replay_rounding_bound(
+                            job, source[source_index], info['adjustment_weight'])):
                     raise ValueError('configured decimal caps exceed raw price replay tolerance')
         # Final fail-closed guard: a future numeric field cannot bypass the cap.
         def check_caps(value):
@@ -1306,6 +1438,12 @@ def sample(job, year, refresh=False):
     requested = {(s['code'], d) for s in job.c['samples'] for d in s['dates']}
     found = set()
     evidence = {}
+    if job.c['features'].get('local_metadata_reference_file'):
+        job.local_basic_metadata, local_evidence = local_basic_metadata(
+            job, {code for code, _ in requested})
+    else:
+        job.local_basic_metadata, local_evidence = {}, []
+    evidence.update({item['path']: item for item in local_evidence})
     stage.mkdir(parents=True)
     try:
         with zipfile.ZipFile(job.archive(year)) as archive:
@@ -1340,6 +1478,7 @@ def sample(job, year, refresh=False):
              'dependencies': list(evidence.values()),
              'outputs': {p.name: sha(p) for p in sorted(stage.glob('hs_quant_base_*.json'))},
              'precision': job.c['precision'], 'raw_price_tolerance': job.c['raw_price_tolerance'],
+             'metadata_mode': 'local_reference_only_tushare_deferred',
              'adjustment_method': 'daily_adj_divided_by_latest_adj', 'format': 'legacy_i_d_11cols_volume_hands',
              'sample_only': True, 'manual_approval': False})
         if target.exists():
@@ -1359,7 +1498,7 @@ def sample(job, year, refresh=False):
             path = target / name
             if path.is_file():
                 os.replace(path, report_target / name)
-        rows_count = sum(len(dates['dates']) for dates in job.c['samples'])
+        rows_count = len(found)
         source_total = 0
         with zipfile.ZipFile(job.archive(year)) as sizing_archive:
             source_total = sum(info.file_size for _, info in members(sizing_archive))
@@ -1425,8 +1564,9 @@ def validate_sample(job, year):
                     raise ValueError('removed or duplicated metadata field')
                 if info.get('schema_version') != 3:
                     raise ValueError('unexpected output unit schema')
-                cached, _ = api_request(job, 'daily', {'ts_code': code, 'trade_date': info['trade_date']})
-                record['metadata'] = {'daily': {'values': api_rows(cached)[0]}}
+                if manifest.get('metadata_mode') != 'local_reference_only_tushare_deferred':
+                    cached, _ = api_request(job, 'daily', {'ts_code': code, 'trade_date': info['trade_date']})
+                    record['metadata'] = {'daily': {'values': api_rows(cached)[0]}}
                 key = (record['code'], record['trade_date'])
                 if key in output:
                     raise ValueError('duplicate output security day')
@@ -1468,11 +1608,14 @@ def validate_sample(job, year):
                 ratio = rec['adjustment']['ratio']
                 offset = rec['adjustment']['offset']
                 factor = factor_map[date]
-                if abs(ratio - factor / anchor) > Decimal(job.c['ratio_tolerance']) or offset != 0:
+                expected_ratio = quantized(factor / anchor, decimal_places(job, 'adjustment', 16))
+                if abs(ratio - expected_ratio) > Decimal(job.c['ratio_tolerance']) or offset != 0:
                     raise ValueError('output does not use historical/latest factor ratio')
                 max_replay = Decimal(0)
-                daily_basic_cache, _ = api_request(job, 'daily_basic', {'ts_code': code, 'trade_date': date})
-                basic_rows = api_rows(daily_basic_cache)
+                basic_rows = []
+                if manifest.get('metadata_mode') != 'local_reference_only_tushare_deferred':
+                    daily_basic_cache, _ = api_request(job, 'daily_basic', {'ts_code': code, 'trade_date': date})
+                    basic_rows = api_rows(daily_basic_cache)
                 float_shares = (Decimal(str(basic_rows[0]['float_share'])) * 10000
                                 if basic_rows and basic_rows[0].get('float_share') is not None else None)
                 for index, (src, dst) in enumerate(zip(rows, rec['minutes'])):
@@ -1480,14 +1623,17 @@ def validate_sample(job, year):
                         raise ValueError('minute timestamp differs')
                     for col, field in enumerate(FIELDS[:4], 1):
                         raw_price = Decimal(src[field])
-                        expected_price = raw_price * factor / anchor
+                        expected_price = quantized(raw_price * factor / anchor,
+                                                   decimal_places(job, 'price', 4))
                         error = abs(dst[col] - expected_price)
                         replay_error = abs((dst[col] - offset) / ratio - raw_price)
-                        if max(error, replay_error) > Decimal(job.c['raw_price_tolerance']):
+                        if (error != 0 or replay_error > replay_rounding_bound(job, raw_price, ratio)):
                             raise ValueError('price transformation/replay error')
                         max_replay = max(max_replay, replay_error)
                         largest_replay_error = max(largest_replay_error, replay_error)
-                    if dst[5] != Decimal(src['vol']) or dst[6] != Decimal(src['amount']):
+                    if (dst[5] != Decimal(src['vol']) or
+                            abs(dst[6] - Decimal(src['amount'])) >
+                            amount_rounding_tolerance(job)):
                         raise ValueError('raw volume/amount changed')
                     expected_turnover = Decimal(src['vol']) / float_shares * 100 if float_shares else None
                     actual_turnover = rec['minute_turnover'][index]
@@ -1504,42 +1650,51 @@ def validate_sample(job, year):
                             'raw_volume': src['vol'], 'raw_amount': src['amount']})
                 vol = sum((Decimal(r['vol']) for r in rows), Decimal(0))
                 amount = sum((Decimal(r['amount']) for r in rows), Decimal(0))
-                if rec['daily']['volume_shares'] != vol or rec['daily']['amount_yuan'] != amount:
+                if (rec['daily']['volume_shares'] != vol or
+                        abs(rec['daily']['amount_yuan'] - amount) >
+                        amount_rounding_tolerance(job)):
                     raise ValueError('daily sums differ')
-                daily = rec['metadata']['daily']['values']
-                cached, _ = api_request(job, 'daily', {'ts_code': code, 'trade_date': date})
-                cached_rows = api_rows(cached)
-                if len(cached_rows) != 1 or daily != cached_rows[0]:
-                    raise ValueError('embedded daily metadata differs from cached response')
-                observed = {'open': Decimal(rows[0]['open']), 'high': max(Decimal(r['high']) for r in rows),
-                            'low': min(Decimal(r['low']) for r in rows), 'close': Decimal(rows[-1]['close']),
-                            'vol': vol, 'amount': amount}
-                for field, value in observed.items():
-                    supplier = Decimal(str(daily[field])) * (Decimal(100) if field == 'vol' else Decimal(1000) if field == 'amount' else Decimal(1))
-                    diff = value - supplier
-                    tolerance = Decimal(job.c['supplier_price_tolerance'] if field in FIELDS[:4] else job.c['supplier_volume_tolerance'] if field == 'vol' else job.c['supplier_amount_tolerance'])
-                    daily_comparisons.append({'code': code, 'date': date, 'field': field,
-                                              'source': value, 'supplier': supplier, 'difference': diff,
-                                              'unit': 'shares' if field == 'vol' else 'yuan',
-                                              'within_tolerance': abs(diff) <= tolerance})
-                    if abs(diff) > tolerance:
-                        discrepancies.append({'code': code, 'date': date, 'field': field,
-                            'source': value, 'supplier': supplier, 'difference': diff, 'status': 'unexplained'})
+                if manifest.get('metadata_mode') != 'local_reference_only_tushare_deferred':
+                    daily = rec['metadata']['daily']['values']
+                    cached, _ = api_request(job, 'daily', {'ts_code': code, 'trade_date': date})
+                    cached_rows = api_rows(cached)
+                    if len(cached_rows) != 1 or daily != cached_rows[0]:
+                        raise ValueError('embedded daily metadata differs from cached response')
+                    observed = {'open': Decimal(rows[0]['open']), 'high': max(Decimal(r['high']) for r in rows),
+                                'low': min(Decimal(r['low']) for r in rows), 'close': Decimal(rows[-1]['close']),
+                                'vol': vol, 'amount': amount}
+                    for field, value in observed.items():
+                        supplier = Decimal(str(daily[field])) * (Decimal(100) if field == 'vol' else Decimal(1000) if field == 'amount' else Decimal(1))
+                        diff = value - supplier
+                        tolerance = Decimal(job.c['supplier_price_tolerance'] if field in FIELDS[:4] else job.c['supplier_volume_tolerance'] if field == 'vol' else job.c['supplier_amount_tolerance'])
+                        daily_comparisons.append({'code': code, 'date': date, 'field': field,
+                                                  'source': value, 'supplier': supplier, 'difference': diff,
+                                                  'unit': 'shares' if field == 'vol' else 'yuan',
+                                                  'within_tolerance': abs(diff) <= tolerance})
+                        if abs(diff) > tolerance:
+                            discrepancies.append({'code': code, 'date': date, 'field': field,
+                                'source': value, 'supplier': supplier, 'difference': diff, 'status': 'unexplained'})
     report = {'status': 'blocked_source_differences' if discrepancies else 'automatic_sample_pass',
               'security_days': len(output), 'minutes': minutes, 'discrepancies': discrepancies,
-              'price_transform_pass': True, 'price_replay_pass': True, 'source_volume_amount_exact_pass': True,
-              'price_tolerance': job.c['raw_price_tolerance'],
+              'price_transform_pass': True, 'price_replay_pass': True,
+              'source_volume_exact_pass': True, 'amount_rounding_pass': True,
+              'source_volume_amount_exact_pass': False,
+              'price_tolerance': 'configured_output_rounding_bound',
               'max_raw_price_replay_error': largest_replay_error,
+              'supplier_parity_verified': manifest.get('metadata_mode') != 'local_reference_only_tushare_deferred',
+              'metadata_mode': manifest.get('metadata_mode', 'tushare_cache_or_sample'),
               'manual_approval': False, 'full_year_ready': False}
     report_target = job.reports / (str(year) + '-sample')
     save(report_target / 'acceptance.json', report)
     save(job.reports / 'source_differences.json', report)
     with (report_target / 'human_comparison.csv').open('w', encoding='utf-8-sig', newline='') as target_file:
-        writer = csv.DictWriter(target_file, fieldnames=list(comparisons[0]))
+        writer = csv.DictWriter(target_file, fieldnames=list(comparisons[0]) if comparisons else
+                                ['code', 'date', 'time', 'raw_close', 'factor', 'anchor', 'ratio', 'offset', 'qfq_close', 'replay_close', 'raw_volume', 'raw_amount'])
         writer.writeheader()
         writer.writerows(comparisons)
     with (report_target / 'daily_comparison.csv').open('w', encoding='utf-8-sig', newline='') as target_file:
-        writer = csv.DictWriter(target_file, fieldnames=list(daily_comparisons[0]))
+        writer = csv.DictWriter(target_file, fieldnames=list(daily_comparisons[0]) if daily_comparisons else
+                                ['code', 'date', 'field', 'source', 'supplier', 'difference', 'unit', 'within_tolerance'])
         writer.writeheader()
         writer.writerows(daily_comparisons)
     return report

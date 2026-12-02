@@ -8,9 +8,13 @@
 
 ```powershell
 .\.venv\Scripts\python.exe -m modules minute-history prepare-factors --config config\quant_etl.toml
+.\.venv\Scripts\python.exe -u -m modules minute-history sample --year 2025 --refresh-sample --config config\quant_etl.toml
+.\.venv\Scripts\python.exe -u -m modules minute-history validate --year 2025 --config config\quant_etl.toml
 .\.venv\Scripts\python.exe -u -m modules minute-history build --year 2025 --config config\quant_etl.toml --supervise
 .\.venv\Scripts\python.exe -m modules minute-history validate-year --year 2025 --config config\quant_etl.toml
 ```
+
+当前样例配置包含10只不同沪深证券和一个交易日；文件仍按 `hs_quant_base_YYYYMMDD.json` 命名、每行一个旧格式证券对象。样例不联网取Tushare，`i`里的名称/行业来自配置指定的本地quant_data参考快照，申万板块来自本地stock_base_info；字段附来源日期并标记非PIT，仅供行情结构和数值抽查，不能当作2025当日历史分类。分钟价格最多4位、金额万元最多6位、调整比率最多16位，舍入回放按配置精度的误差上界校验。
 
 prepare-factors先生成latest_factor_file及来源manifest：快照优先，缺代码采用同代码截止日以前的历史末条，记录真实日期/来源。build直接批量准备指标并解析，已经不是占位入口。prepare-year可单独预取同一缓存；不必先运行，build自动复用成功缓存。
 
@@ -50,7 +54,7 @@ supplier_difference_policy有两种明确选择：
 
 ## 字段与精度
 
-output_precision统一8类上限；price/adjustment28位、volume18位、amount_wan8位、percent/valuation/market_value/share_capital4位，ROUND_HALF_UP、去尾零。降低精度须通过反算与量额守恒，不允许静默截断。
+output_precision统一8类上限；当前price4位、adjustment16位、volume18位、amount_wan6位、percent/valuation/market_value/share_capital4位，ROUND_HALF_UP、去尾零。复权价格按量化后值独立复算，原价回放检查精度舍入误差上界；成交额万元精度预算为0.0051元。
 
 i.features只保留当日资金流、融资融券、涨跌停和大宗汇总，嵌套status/values/units；历史事件、财报、席位明细、未认证技术指标另行归档研究。feature_cutoff=after_close，不可直接当作同日盘中已知输入。详细语义见[data-contracts.md](data-contracts.md)。
 

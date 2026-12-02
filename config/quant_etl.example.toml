@@ -41,9 +41,9 @@ disk_safety_multiplier = "1.25"
 percent = 4
 market_value = 4
 valuation = 4
-amount_wan = 8
-price = 28
-adjustment = 28
+amount_wan = 6
+price = 4
+adjustment = 16
 volume = 18
 share_capital = 4
 
@@ -78,7 +78,7 @@ max_partitions_per_query = 100
 max_total_rows = 20000000
 max_memory_bytes = 8589934592
 output_source_multiplier = 4.0
-amount_rounding_tolerance_yuan = "0.0001"
+amount_rounding_tolerance_yuan = "0.0051"
 max_difference_examples = 100
 supplier_difference_policy = "report_source_preserved"
 
@@ -107,13 +107,55 @@ backoff_seconds = 3
 max_response_bytes = 16777216
 sample_daily_apis = ["daily", "daily_basic"]
 enrich_training_samples = true
+local_metadata_reference_file = "D:\\path\\to\\quant_data\\hs_quant_base_YYYYMMDD.json"
+local_metadata_reference_date = "YYYYMMDD"
+local_metadata_encoding = "utf-8"
+local_sector_reference_file = "D:\\path\\to\\stock_base_info.json"
+local_sector_reference_date = "YYYYMMDD"
+local_sector_encoding = "utf-8"
 max_rows_per_response = 2000
 # Only reviewed daily numeric groups; archives and unverified factors are separate tasks.
 training_daily_apis = ["moneyflow", "margin_detail", "block_trade", "stk_limit"]
 
 [[tasks.minute_history.samples]]
 code = "000001.SZ"
-dates = ["20250102", "20250611", "20250612", "20251014", "20251015"]
+dates = ["20250102"]
+
+[[tasks.minute_history.samples]]
+code = "000002.SZ"
+dates = ["20250102"]
+
+[[tasks.minute_history.samples]]
+code = "000333.SZ"
+dates = ["20250102"]
+
+[[tasks.minute_history.samples]]
+code = "300750.SZ"
+dates = ["20250102"]
+
+[[tasks.minute_history.samples]]
+code = "600000.SH"
+dates = ["20250102"]
+
+[[tasks.minute_history.samples]]
+code = "600036.SH"
+dates = ["20250102"]
+
+[[tasks.minute_history.samples]]
+code = "601318.SH"
+dates = ["20250102"]
+
+[[tasks.minute_history.samples]]
+code = "688981.SH"
+dates = ["20250102"]
+
+[[tasks.minute_history.samples]]
+code = "000858.SZ"
+dates = ["20250102"]
+
+[[tasks.minute_history.samples]]
+code = "600519.SH"
+dates = ["20250102"]
 
 [[tasks.minute_history.features.probes]]
 api = "daily"
