@@ -388,3 +388,8 @@ The 2012 build stopped at the 11:30 bar for 000522.SZ on June 1. A full archive 
 - The full 2001 source scan found 18 factor gaps across seven securities, all on 2001-01-02, 2001-09-24, or 2001-10-08. Each source day has one nonzero 09:31 row and 239 zero placeholders. Cached Tushare `daily` and market-wide `adj_factor` responses have no exact rows for these codes. Exact local factor values immediately before and after every gap are equal. Added the 18 locally derived piecewise-constant values, updated prepared and published factor hashes, and recorded every response-cache hash and bracket in `factor-source-repairs.jsonl`. These are explicitly identified as local derivations rather than direct Tushare rows.
 - 2000, 2001, 2002, 2003 and 2004 completed with `full_year_source_pass`. Existing 2005-2013 accepted outputs were checked and remain present. Across 2000-2013, each yearly acceptance report is present and successful.
 - Annual manifests for 2000-2004 record the complete count of source volume floating-point tails normalized across committed prefixes and newly parsed suffixes. A sample audit across 2005, 2006, 2010, 2013, 2017, 2020 and 2025 found no non-cent lot volume values in the first trading-day file checked for each year.
+
+## 推理目录历史文件迁移
+
+- `inference-history` 将已验收的历史 PIT 日文件转换为例行推理的 schema 2。逐日核对源文件 SHA-256、证券数和输出读回哈希。旧文件独有的无成交证券以空分钟列表保留。出现有成交但历史源缺少该证券时，保留原日文件并报告失败。
+- 本地已迁移 2024 年 164 个、2025 年 243 个日文件。原有 24 个新版日文件跳过。2026 年 202 个旧日文件缺可直接验收的分钟输入，保留待回刷。

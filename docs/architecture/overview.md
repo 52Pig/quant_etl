@@ -2,6 +2,10 @@
 
 ## 1. 目标与边界
 
+### inference_history
+
+CLI 调用 `inference_history.pipeline.main`。模块以已验收 PIT 日文件和对应年度 manifest 为行情输入，以推理目录内的旧日文件为覆盖核对依据。通过单日校验后，在原路径原子发布 schema 2 JSONL。
+
 ### minute_history 当前实现边界
 
 每日输出与原始归档分离：行情OHLCV读取只读分钟ZIP，复权读取本地历史adj和prepare-factors生成的最新映射；Tushare是daily/daily_basic日线与每日估值、量比、换手率、股本等字段的唯一供应商。daily/daily_basic按交易日一次批量读取并按代码匹配，不逐股票日查询，也不添加接口未声明的limit/offset分页。其余可选增强接口可延后。i.features不承载历史事件/财报/席位列表或缓存索引。完整Tushare归档仍为独立任务。

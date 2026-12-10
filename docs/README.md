@@ -19,6 +19,7 @@
 | --- | --- | --- | --- | --- |
 | data_source / adjustment_factor | [数据契约](tasks/data_source/adjustment_factor/data-contracts.md) | [运行手册](tasks/data_source/adjustment_factor/runbook.md) | [#1 构建历史全集](tasks/data_source/adjustment_factor/plans/issue-1-build-full-history.md) | [issue #1](changes/issue-1.md) |
 | data_source / minute_history | [数据契约](tasks/data_source/minute_history/data-contracts.md) | [运行手册](tasks/data_source/minute_history/runbook.md) | [#3 分钟数据倒序构建](tasks/data_source/minute_history/plans/issue-3-build-minute-history.md) | [issue #3](changes/issue-3.md) |
+| data_source / inference_history | [字段与运行](tasks/data_source/inference_history/runbook.md) | [字段与运行](tasks/data_source/inference_history/runbook.md) | [#3 分钟历史任务](changes/issue-3.md) | [issue #3](changes/issue-3.md) |
 
 ## 命名与新增规则
 
