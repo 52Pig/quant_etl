@@ -171,9 +171,20 @@ The default rule is to require an exact dated factor row. A local carry-forward 
 
 JSONL 保留代码键和 i/d/code/name，d 仍为 11 列。分钟 OHLC、价差与日汇总价格使用原价 × 当日复权因子 ÷ 证券本地序列首个历史因子。i.adjustment_anchor_date 与 i.adjustment_anchor_factor 记录锚点日期和值，i.adjustment_weight 用于反推原价。i.front_adjusted 为 false，i.adjustment_basis 为 daily_adj_divided_by_first_adj。
 
-i.post_close 保留当日完整 OHLC、前收、涨幅、振幅、VWAP、成交量额和 Tushare 每日指标及覆盖状态，字段单位和小数精度沿用本契约。盘中特征按交易日仅关联此前交易日的 post_close。i.daily_feature_availability 标记 next_trading_day_or_later。第 11 列分钟换手率暂为 null，等待可核实的盘前流通股本。
+i.post_close 保留当日完整 OHLC、前收、涨幅、振幅、VWAP、成交量额和 Tushare 每日指标及覆盖状态。上文的日行情、估值、换手率、量比、股本、市值、`daily_basic_coverage`、`daily_basic_available`、`turnover_source`、`metadata_source`、`tushare_status`、`features` 和 `features_schema_version` 均按各自原有类型、单位和精度移入该对象。盘中特征按交易日仅关联此前已可用的 `post_close`。前一交易日股本可用时计算分钟换手，缺分母时写 null。
 
 名称要求生效日期和早于交易日的公开日期。行业和板块缺少可用时间证据时留空，i.point_in_time_reference_withheld 列出这些字段。i.provider_revision_history_verified 为 false，表示供应商未提供历史修订版本证据。
+
+| 时点模式字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `i.post_close` | object | 日终特征容器。 |
+| `i.adjustment_anchor_factor` | number | 逐股首个历史因子，替代旧模式的 `latest_adj_factor`。 |
+| `i.daily_feature_availability` | string | `next_trading_day_or_later`。 |
+| `i.provider_revision_history_verified` | boolean | 当前为 false，缺少供应商历史版本证据。 |
+| `i.name_available_date`、`i.industry_available_date`、`i.sector_list_available_date` | string/null，可缺省 | 名称、行业和板块实际公开日期。 |
+| `i.reference_only_fields`、`i.point_in_time_reference_withheld` | string[] | 前者按需出现，标出展示字段。后者记录未通过时点可用性检查的字段。 |
+| `i.minute_turnover_status` | string | `estimated_prior_session_float_share` 或 `no_verified_intraday_share_denominator` 等实际状态。 |
+| `i.minute_turnover_reference` | object，可缺省 | `source`、`trade_date`、`ts_code`、`cache_sha256` 为字符串，`float_share` 为数值（万股），`precision` 为整数，`mapping_file` 为可选字符串。 |
 
 时点模式保留源文件中有交易日（当日成交量或成交额非零）的全部分钟行，包括当日首笔成交之前及之后的零成交分钟。若某证券全天成交量与成交额均为零，该证券日仍按既有规则跳过。
 

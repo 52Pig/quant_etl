@@ -1,5 +1,10 @@
 # issue #3 变更记录
 
+## 历史分钟数据交接文档
+
+- [离线回刷](../tasks/data_source/minute_history/offline-backfill.md)覆盖 2000–2025 年输入、缓存、逐年构建、验收、修复和续跑。
+- 补充 [历史 PIT 契约](../tasks/data_source/minute_history/data-contracts.md) 和 [推理 schema 2 字典](../tasks/data_source/inference_history/data-contracts.md)，记录字段含义、类型、单位、精度与时点规则。README 和架构文档已链接到任务入口。
+
 ## 2026-12-08 撤回多余的首笔成交分钟截断
 
 - 逐列复核 2025 年 d 数组未发现分钟数值使用后续分钟或日终数据。先前将未来筛选风险外推为首笔成交截断，属于不必要的额外规则，现已撤回。
