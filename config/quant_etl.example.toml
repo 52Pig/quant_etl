@@ -21,6 +21,3930 @@ max_runtime_seconds = 3600
 progress_every_snapshots = 50
 progress_every_files = 500
 
+# 分钟任务：按年份倒序，样本验收前禁止年度全量。
+[tasks.minute_history]
+start_year = 2000
+end_year = 2025
+anchor_date = "20261130"
+source_encoding = "utf-8-sig"
+anchor_encoding = "gb18030"
+precision = 80
+raw_price_tolerance = "1e-24"
+ratio_tolerance = "1e-28"
+supplier_price_tolerance = "0.000001"
+supplier_volume_tolerance = "0.000001"
+supplier_amount_tolerance = "0.51"
+source_volume_integer_tolerance = "1e-8"
+disk_safety_multiplier = "1.25"
+
+[tasks.minute_history.output_precision]
+# 数值按类别限制最大小数位；ROUND_HALF_UP，序列化去掉无意义尾零。
+percent = 4
+market_value = 4
+valuation = 4
+amount_wan = 6
+price = 4
+adjustment = 16
+volume = 18
+share_capital = 4
+
+[tasks.minute_history.approval]
+# 仅在样本和特征覆盖实际验收后由人工修改；不能用来绕过自动校验。
+sample_manually_accepted = true
+feature_coverage_accepted = true
+
+[tasks.minute_history.exclusions]
+"000022.SZ" = "债券代码，按用户确认不纳入股票行情"
+"000043.SZ" = "债券代码，按用户确认不纳入股票行情"
+"600849.SH" = "按用户确认排除；同花顺客户端无法核验"
+"601313.SH" = "按用户确认标记为源数据异常；历史ZIP证券代码无Tushare证券主表及复权因子支持"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2020
+code = "000576.SZ"
+trade_time = "2020-04-09 11:30:00"
+values = ["7.53", "7.53", "7.53", "7.52", "42800", "322025"]
+reason = "source-specific OHLC envelope anomaly; preserve raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2019
+code = "000004.SZ"
+trade_time = "2019-02-21 11:30:00"
+values = ["16.91", "16.91", "16.91", "16.90", "11200", "189392"]
+reason = "source-specific OHLC envelope anomaly; preserve raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2020
+code = "000710.SZ"
+trade_time = "2020-09-24 11:30:00"
+values = ["56.78","56.88","56.64","56.89","10000","568287"]
+reason = "source close outside reported low/high at morning session end; preserve raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2020
+code = "002580.SZ"
+trade_time = "2020-01-09 11:30:00"
+values = ["5.46","5.46","5.46","5.45","14100","76986"]
+reason = "source close outside reported low/high at morning session end; preserve raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2020
+code = "002887.SZ"
+trade_time = "2020-09-28 11:30:00"
+values = ["12.42","12.42","12.42","12.41","100","1242"]
+reason = "source close outside reported low/high at morning session end; preserve raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2020
+code = "002933.SZ"
+trade_time = "2020-07-06 11:30:00"
+values = ["36.91","36.91","36.9","36.89","8100","298943"]
+reason = "source close outside reported low/high at morning session end; preserve raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2020
+code = "300586.SZ"
+trade_time = "2020-07-02 11:30:00"
+values = ["8.81","8.81","8.81","8.82","26200","230952"]
+reason = "source close outside reported low/high at morning session end; preserve raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2020
+code = "300770.SZ"
+trade_time = "2020-12-16 11:30:00"
+values = ["78.21","78.23","78.21","78.2","6700","524072"]
+reason = "source close outside reported low/high at morning session end; preserve raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2020
+code = "300782.SZ"
+trade_time = "2020-12-16 11:30:00"
+values = ["601.88","601.88","601.45","600.55","1500","900097"]
+reason = "source close outside reported low/high at morning session end; preserve raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2019
+code = "000711.SZ"
+trade_time = "2019-09-06 11:30:00"
+values = ["5.05","5.05","5.05","5.04","6700","33826"]
+reason = "source close outside reported low/high at morning session end; preserve raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2019
+code = "000925.SZ"
+trade_time = "2019-03-19 11:30:00"
+values = ["8.56","8.56","8.56","8.55","14200","121552"]
+reason = "source close outside reported low/high at morning session end; preserve raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2019
+code = "002555.SZ"
+trade_time = "2019-05-14 11:30:00"
+values = ["14.25","14.25","14.23","14.22","24600","350144"]
+reason = "source close outside reported low/high at morning session end; preserve raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2019
+code = "002645.SZ"
+trade_time = "2019-11-29 11:30:00"
+values = ["7.95","7.95","7.95","7.96","4500","35775"]
+reason = "source close outside reported low/high at morning session end; preserve raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2019
+code = "002753.SZ"
+trade_time = "2019-11-29 11:30:00"
+values = ["7.7","7.7","7.7","7.69","4700","36190"]
+reason = "source close outside reported low/high at morning session end; preserve raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2019
+code = "002858.SZ"
+trade_time = "2019-01-08 11:30:00"
+values = ["14.2","14.2","14.2","14.18","700","9940"]
+reason = "source close outside reported low/high at morning session end; preserve raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2019
+code = "002892.SZ"
+trade_time = "2019-09-12 11:30:00"
+values = ["49","49","49","48.99","500","24500"]
+reason = "source close outside reported low/high at morning session end; preserve raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2019
+code = "300286.SZ"
+trade_time = "2019-12-16 11:30:00"
+values = ["11.02","11.02","11.02","11","0","0"]
+reason = "source close outside reported low/high at morning session end; preserve raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2019
+code = "300309.SZ"
+trade_time = "2019-06-18 11:30:00"
+values = ["6.66","6.66","6.66","6.65","9900","65984"]
+reason = "source close outside reported low/high at morning session end; preserve raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2019
+code = "300546.SZ"
+trade_time = "2019-02-27 11:30:00"
+values = ["30.49","30.53","30.49","30.48","2000","61056"]
+reason = "source close outside reported low/high at morning session end; preserve raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2019
+code = "300673.SZ"
+trade_time = "2019-08-14 11:30:00"
+values = ["23.28","23.33","23.28","23.34","1600","37323"]
+reason = "source close outside reported low/high at morning session end; preserve raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2019
+code = "600239.SH"
+trade_time = "2019-03-22 11:30:00"
+values = ["3.78","3.78","3.78","3.79","100","376"]
+reason = "source close outside reported low/high at morning session end; preserve raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2014
+code = "000562.SZ"
+trade_time = "2014-08-18 11:30:00"
+values = ["12.01", "12.02", "12.01", "12.0", "38600.0", "463136.0"]
+reason = "source close is 0.01 below reported low; preserve exact source values"
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2014
+code = "000562.SZ"
+trade_time = "2014-09-03 11:30:00"
+values = ["12.2", "12.21", "12.2", "12.19", "305600.0", "3726400.0"]
+reason = "source close is 0.01 below reported low; preserve exact source values"
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2013
+code = "000522.SZ"
+trade_time = "2013-01-09 11:30:00"
+values = ["19.99", "20.03", "19.99", "20.08", "12500.0", "250960.0"]
+reason = "2013 source OHLC envelope anomaly at 11:30; preserve exact raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2013
+code = "000522.SZ"
+trade_time = "2013-01-25 11:30:00"
+values = ["21.0", "21.01", "21.0", "21.02", "141600.0", "2977184.0"]
+reason = "2013 source OHLC envelope anomaly at 11:30; preserve exact raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2013
+code = "000522.SZ"
+trade_time = "2013-01-29 11:30:00"
+values = ["22.87", "22.9", "22.87", "22.82", "29800.0", "680096.0"]
+reason = "2013 source OHLC envelope anomaly at 11:30; preserve exact raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2013
+code = "000522.SZ"
+trade_time = "2013-01-30 11:30:00"
+values = ["22.27", "22.27", "22.25", "22.24", "33000.0", "734032.0"]
+reason = "2013 source OHLC envelope anomaly at 11:30; preserve exact raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2013
+code = "000522.SZ"
+trade_time = "2013-02-19 11:30:00"
+values = ["25.67", "25.68", "25.67", "25.64", "6400.0", "164064.0"]
+reason = "2013 source OHLC envelope anomaly at 11:30; preserve exact raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2013
+code = "000522.SZ"
+trade_time = "2013-02-20 11:30:00"
+values = ["25.25", "25.29", "25.24", "25.13", "9400.0", "236192.0"]
+reason = "2013 source OHLC envelope anomaly at 11:30; preserve exact raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2013
+code = "000527.SZ"
+trade_time = "2013-04-19 11:30:00"
+values = ["14.14", "14.14", "14.13", "14.15", "36700.0", "519328.0"]
+reason = "2013 source OHLC envelope anomaly at 11:30; preserve exact raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2013
+code = "000527.SZ"
+trade_time = "2013-05-06 11:30:00"
+values = ["14.83", "14.86", "14.83", "14.82", "21300.0", "315712.0"]
+reason = "2013 source OHLC envelope anomaly at 11:30; preserve exact raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2013
+code = "000527.SZ"
+trade_time = "2013-05-08 11:30:00"
+values = ["14.72", "14.75", "14.7", "14.81", "10900.0", "161424.0"]
+reason = "2013 source OHLC envelope anomaly at 11:30; preserve exact raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2013
+code = "000527.SZ"
+trade_time = "2013-07-03 11:30:00"
+values = ["11.92", "11.93", "11.92", "11.95", "27100.0", "323920.0"]
+reason = "2013 source OHLC envelope anomaly at 11:30; preserve exact raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2013
+code = "000527.SZ"
+trade_time = "2013-07-05 11:30:00"
+values = ["12.9", "12.9", "12.89", "12.88", "30900.0", "398144.0"]
+reason = "2013 source OHLC envelope anomaly at 11:30; preserve exact raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2013
+code = "000527.SZ"
+trade_time = "2013-07-12 11:30:00"
+values = ["12.9", "12.91", "12.89", "12.86", "22000.0", "282944.0"]
+reason = "2013 source OHLC envelope anomaly at 11:30; preserve exact raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2013
+code = "000527.SZ"
+trade_time = "2013-07-30 11:30:00"
+values = ["13.19", "13.19", "13.18", "13.2", "17900.0", "236224.0"]
+reason = "2013 source OHLC envelope anomaly at 11:30; preserve exact raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2013
+code = "000527.SZ"
+trade_time = "2013-08-07 11:30:00"
+values = ["14.01", "14.02", "14.0", "14.03", "24700.0", "346624.0"]
+reason = "2013 source OHLC envelope anomaly at 11:30; preserve exact raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2013
+code = "000527.SZ"
+trade_time = "2013-08-13 11:30:00"
+values = ["14.12", "14.13", "14.11", "14.14", "39900.0", "564256.0"]
+reason = "2013 source OHLC envelope anomaly at 11:30; preserve exact raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2013
+code = "000562.SZ"
+trade_time = "2013-01-08 11:30:00"
+values = ["18.6", "18.61", "18.6", "18.64", "29900.0", "557456.0"]
+reason = "2013 source OHLC envelope anomaly at 11:30; preserve exact raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2013
+code = "000562.SZ"
+trade_time = "2013-01-16 11:30:00"
+values = ["18.78", "18.79", "18.77", "18.87", "10800.0", "203840.0"]
+reason = "2013 source OHLC envelope anomaly at 11:30; preserve exact raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2013
+code = "000562.SZ"
+trade_time = "2013-02-21 11:30:00"
+values = ["19.38", "19.38", "19.37", "19.33", "26700.0", "516064.0"]
+reason = "2013 source OHLC envelope anomaly at 11:30; preserve exact raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2013
+code = "000562.SZ"
+trade_time = "2013-03-07 11:30:00"
+values = ["19.92", "19.93", "19.92", "19.77", "10400.0", "205600.0"]
+reason = "2013 source OHLC envelope anomaly at 11:30; preserve exact raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2013
+code = "000562.SZ"
+trade_time = "2013-03-25 11:30:00"
+values = ["19.35", "19.35", "19.34", "19.36", "26000.0", "503264.0"]
+reason = "2013 source OHLC envelope anomaly at 11:30; preserve exact raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2013
+code = "000562.SZ"
+trade_time = "2013-04-22 11:30:00"
+values = ["21.09", "21.11", "21.09", "21.12", "101700.0", "2147552.0"]
+reason = "2013 source OHLC envelope anomaly at 11:30; preserve exact raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2013
+code = "000562.SZ"
+trade_time = "2013-05-14 11:30:00"
+values = ["21.98", "22.03", "21.98", "21.95", "27100.0", "594752.0"]
+reason = "2013 source OHLC envelope anomaly at 11:30; preserve exact raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2013
+code = "000562.SZ"
+trade_time = "2013-05-21 11:30:00"
+values = ["23.94", "23.97", "23.92", "24.04", "19800.0", "476032.0"]
+reason = "2013 source OHLC envelope anomaly at 11:30; preserve exact raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2013
+code = "000562.SZ"
+trade_time = "2013-05-29 11:30:00"
+values = ["24.94", "24.94", "24.92", "24.91", "38000.0", "946688.0"]
+reason = "2013 source OHLC envelope anomaly at 11:30; preserve exact raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2013
+code = "000562.SZ"
+trade_time = "2013-06-14 11:30:00"
+values = ["22.43", "22.44", "22.42", "22.51", "11800.0", "265600.0"]
+reason = "2013 source OHLC envelope anomaly at 11:30; preserve exact raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2013
+code = "000562.SZ"
+trade_time = "2013-06-17 11:30:00"
+values = ["22.72", "22.75", "22.72", "22.65", "24900.0", "564096.0"]
+reason = "2013 source OHLC envelope anomaly at 11:30; preserve exact raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2013
+code = "000562.SZ"
+trade_time = "2013-09-26 11:30:00"
+values = ["9.23", "9.24", "9.23", "9.21", "25700.0", "236736.0"]
+reason = "2013 source OHLC envelope anomaly at 11:30; preserve exact raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2012
+code = "000522.SZ"
+trade_time = "2012-06-01 11:30:00"
+values = ["18.41", "18.41", "18.39", "18.36", "16300.0", "299280.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2012
+code = "000522.SZ"
+trade_time = "2012-06-06 11:30:00"
+values = ["18.6", "18.61", "18.59", "18.58", "40500.0", "752496.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2012
+code = "000522.SZ"
+trade_time = "2012-06-13 11:30:00"
+values = ["17.71", "17.71", "17.69", "17.68", "63300.0", "1119472.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2012
+code = "000522.SZ"
+trade_time = "2012-06-14 11:30:00"
+values = ["17.58", "17.58", "17.57", "17.46", "6600.0", "115256.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2012
+code = "000522.SZ"
+trade_time = "2012-07-05 11:30:00"
+values = ["21.35", "21.38", "21.35", "21.34", "28400.0", "606112.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2012
+code = "000522.SZ"
+trade_time = "2012-07-06 11:30:00"
+values = ["21.33", "21.34", "21.31", "21.26", "25600.0", "544352.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2012
+code = "000522.SZ"
+trade_time = "2012-07-26 11:30:00"
+values = ["23.78", "23.78", "23.77", "23.67", "11900.0", "281696.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2012
+code = "000522.SZ"
+trade_time = "2012-07-30 11:30:00"
+values = ["21.65", "21.65", "21.6", "21.4", "7900.0", "169072.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2012
+code = "000522.SZ"
+trade_time = "2012-07-31 11:30:00"
+values = ["21.35", "21.36", "21.34", "21.32", "30000.0", "639552.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2012
+code = "000522.SZ"
+trade_time = "2012-08-06 11:30:00"
+values = ["22.66", "22.66", "22.65", "22.73", "24700.0", "561328.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2012
+code = "000522.SZ"
+trade_time = "2012-08-09 11:30:00"
+values = ["22.27", "22.27", "22.26", "22.28", "41800.0", "931088.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2012
+code = "000522.SZ"
+trade_time = "2012-09-07 11:30:00"
+values = ["22.02", "22.05", "22.02", "22.06", "68000.0", "1500176.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2012
+code = "000522.SZ"
+trade_time = "2012-09-27 11:30:00"
+values = ["18.34", "18.34", "18.33", "18.27", "6400.0", "116960.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2012
+code = "000522.SZ"
+trade_time = "2012-12-04 11:30:00"
+values = ["14.33", "14.34", "14.33", "14.32", "9500.0", "136000.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2012
+code = "000522.SZ"
+trade_time = "2012-12-17 11:30:00"
+values = ["18.04", "18.05", "18.04", "18.07", "9900.0", "178872.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2012
+code = "000522.SZ"
+trade_time = "2012-12-21 11:30:00"
+values = ["18.45", "18.45", "18.43", "18.32", "13700.0", "251056.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2012
+code = "000522.SZ"
+trade_time = "2012-12-27 11:30:00"
+values = ["18.18", "18.19", "18.18", "18.3", "7700.0", "140912.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2012
+code = "000527.SZ"
+trade_time = "2012-01-11 11:30:00"
+values = ["12.72", "12.73", "12.71", "12.78", "19900.0", "254224.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2012
+code = "000527.SZ"
+trade_time = "2012-01-13 11:30:00"
+values = ["12.54", "12.57", "12.54", "12.53", "20600.0", "258080.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2012
+code = "000527.SZ"
+trade_time = "2012-01-19 11:30:00"
+values = ["13.21", "13.21", "13.2", "13.22", "40800.0", "539280.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2012
+code = "000527.SZ"
+trade_time = "2012-02-13 11:30:00"
+values = ["12.59", "12.62", "12.58", "12.57", "41800.0", "525480.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2012
+code = "000527.SZ"
+trade_time = "2012-04-11 11:30:00"
+values = ["12.62", "12.63", "12.61", "12.6", "28200.0", "355472.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2012
+code = "000527.SZ"
+trade_time = "2012-04-12 11:30:00"
+values = ["12.39", "12.4", "12.39", "12.42", "39200.0", "486784.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2012
+code = "000527.SZ"
+trade_time = "2012-04-26 11:30:00"
+values = ["13.39", "13.39", "13.39", "13.4", "26900.0", "360336.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2012
+code = "000527.SZ"
+trade_time = "2012-05-18 11:30:00"
+values = ["13.78", "13.78", "13.76", "13.75", "25800.0", "354800.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2012
+code = "000527.SZ"
+trade_time = "2012-05-28 11:30:00"
+values = ["13.28", "13.29", "13.28", "13.26", "27300.0", "362048.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2012
+code = "000527.SZ"
+trade_time = "2012-06-07 11:30:00"
+values = ["12.21", "12.21", "12.2", "12.22", "47600.0", "581840.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2012
+code = "000527.SZ"
+trade_time = "2012-06-25 11:30:00"
+values = ["11.2", "11.2", "11.19", "11.22", "16100.0", "180624.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2012
+code = "000562.SZ"
+trade_time = "2012-01-05 11:30:00"
+values = ["10.37", "10.37", "10.34", "10.42", "9400.0", "97944.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2012
+code = "000562.SZ"
+trade_time = "2012-04-06 11:30:00"
+values = ["13.93", "13.93", "13.92", "13.86", "16100.0", "223080.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2012
+code = "000562.SZ"
+trade_time = "2012-04-23 11:30:00"
+values = ["15.8", "15.8", "15.8", "15.76", "16800.0", "264768.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2012
+code = "000562.SZ"
+trade_time = "2012-05-15 11:30:00"
+values = ["15.51", "15.51", "15.48", "15.43", "20000.0", "308592.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2012
+code = "000562.SZ"
+trade_time = "2012-06-15 11:30:00"
+values = ["17.85", "17.85", "17.84", "17.86", "12500.0", "223200.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2012
+code = "000562.SZ"
+trade_time = "2012-06-26 11:30:00"
+values = ["16.1", "16.12", "16.1", "16.13", "30500.0", "491928.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2012
+code = "000562.SZ"
+trade_time = "2012-07-05 11:30:00"
+values = ["16.14", "16.14", "16.12", "16.15", "39200.0", "632904.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2012
+code = "000562.SZ"
+trade_time = "2012-08-13 11:30:00"
+values = ["18.23", "18.23", "18.22", "18.21", "50600.0", "921248.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2012
+code = "000562.SZ"
+trade_time = "2012-08-15 11:30:00"
+values = ["16.88", "16.89", "16.88", "17.0", "11300.0", "192160.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2012
+code = "000562.SZ"
+trade_time = "2012-08-27 11:30:00"
+values = ["15.54", "15.55", "15.53", "15.51", "26800.0", "415760.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2012
+code = "000562.SZ"
+trade_time = "2012-09-03 11:30:00"
+values = ["16.69", "16.72", "16.69", "16.75", "31700.0", "530912.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2012
+code = "000562.SZ"
+trade_time = "2012-10-09 11:30:00"
+values = ["19.57", "19.59", "19.56", "19.53", "45300.0", "884672.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2012
+code = "000562.SZ"
+trade_time = "2012-10-17 11:30:00"
+values = ["19.27", "19.28", "19.27", "19.32", "21900.0", "423120.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2012
+code = "000562.SZ"
+trade_time = "2012-10-23 11:30:00"
+values = ["19.19", "19.2", "19.19", "19.14", "11500.0", "220064.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2012
+code = "000562.SZ"
+trade_time = "2012-10-26 11:30:00"
+values = ["18.0", "18.05", "18.0", "17.98", "4500.0", "80920.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2012
+code = "000562.SZ"
+trade_time = "2012-11-30 11:30:00"
+values = ["14.69", "14.7", "14.68", "14.65", "26900.0", "394048.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2012
+code = "000562.SZ"
+trade_time = "2012-12-06 11:30:00"
+values = ["15.61", "15.61", "15.61", "15.6", "200.0", "3120.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2012
+code = "000562.SZ"
+trade_time = "2012-12-07 11:30:00"
+values = ["15.93", "15.93", "15.92", "15.96", "20500.0", "327184.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2012
+code = "000562.SZ"
+trade_time = "2012-12-17 11:30:00"
+values = ["17.19", "17.2", "17.18", "17.21", "42800.0", "736688.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2011
+code = "000522.SZ"
+trade_time = "2011-01-05 11:30:00"
+values = ["18.16", "18.18", "18.16", "18.14", "20800.0", "377296.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2011
+code = "000522.SZ"
+trade_time = "2011-01-24 11:30:00"
+values = ["14.59", "14.62", "14.58", "14.63", "11400.0", "166732.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2011
+code = "000522.SZ"
+trade_time = "2011-03-14 11:30:00"
+values = ["19.0", "19.01", "19.0", "18.97", "43000.0", "815744.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2011
+code = "000522.SZ"
+trade_time = "2011-03-22 11:30:00"
+values = ["18.05", "18.05", "18.05", "18.16", "9100.0", "165216.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2011
+code = "000522.SZ"
+trade_time = "2011-07-18 11:30:00"
+values = ["16.08", "16.1", "16.08", "16.07", "55100.0", "885328.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2011
+code = "000522.SZ"
+trade_time = "2011-10-26 11:30:00"
+values = ["11.24", "11.25", "11.24", "11.41", "4700.0", "53640.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2011
+code = "000527.SZ"
+trade_time = "2011-01-07 11:30:00"
+values = ["17.62", "17.62", "17.6", "17.57", "22700.0", "398784.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2011
+code = "000527.SZ"
+trade_time = "2011-01-25 11:30:00"
+values = ["15.76", "15.76", "15.7", "15.66", "2600.0", "40724.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2011
+code = "000527.SZ"
+trade_time = "2011-02-22 11:30:00"
+values = ["18.55", "18.56", "18.55", "18.51", "27800.0", "514688.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2011
+code = "000527.SZ"
+trade_time = "2011-02-23 11:30:00"
+values = ["18.54", "18.54", "18.52", "18.43", "9400.0", "173248.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2011
+code = "000527.SZ"
+trade_time = "2011-03-07 11:30:00"
+values = ["20.95", "20.95", "20.93", "20.92", "49800.0", "1041664.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2011
+code = "000527.SZ"
+trade_time = "2011-03-16 11:30:00"
+values = ["19.9", "19.9", "19.86", "19.98", "10200.0", "203824.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2011
+code = "000527.SZ"
+trade_time = "2011-03-22 11:30:00"
+values = ["18.65", "18.66", "18.65", "18.67", "85900.0", "1603520.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2011
+code = "000527.SZ"
+trade_time = "2011-03-29 11:30:00"
+values = ["19.88", "19.89", "19.88", "19.86", "12800.0", "254192.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2011
+code = "000527.SZ"
+trade_time = "2011-04-13 11:30:00"
+values = ["18.88", "18.88", "18.84", "18.82", "56000.0", "1054016.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2011
+code = "000527.SZ"
+trade_time = "2011-05-05 11:30:00"
+values = ["18.5", "18.52", "18.49", "18.48", "22300.0", "412096.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2011
+code = "000527.SZ"
+trade_time = "2011-08-05 11:30:00"
+values = ["16.54", "16.54", "16.54", "16.53", "2700.0", "44640.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2011
+code = "000527.SZ"
+trade_time = "2011-08-11 11:30:00"
+values = ["16.61", "16.62", "16.6", "16.56", "25300.0", "418992.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2011
+code = "000527.SZ"
+trade_time = "2011-09-09 11:30:00"
+values = ["15.27", "15.29", "15.27", "15.09", "7800.0", "117736.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2011
+code = "000527.SZ"
+trade_time = "2011-10-12 11:30:00"
+values = ["14.4", "14.4", "14.39", "14.3", "6700.0", "95812.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2011
+code = "000527.SZ"
+trade_time = "2011-10-24 11:30:00"
+values = ["13.1", "13.11", "13.1", "13.14", "18300.0", "240536.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2011
+code = "000527.SZ"
+trade_time = "2011-11-22 11:30:00"
+values = ["11.78", "11.78", "11.76", "11.75", "30500.0", "358272.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2011
+code = "000562.SZ"
+trade_time = "2011-02-09 11:30:00"
+values = ["16.57", "16.58", "16.57", "16.64", "4500.0", "74892.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2011
+code = "000562.SZ"
+trade_time = "2011-02-10 11:30:00"
+values = ["16.33", "16.33", "16.31", "16.39", "14400.0", "236040.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2011
+code = "000562.SZ"
+trade_time = "2011-02-23 11:30:00"
+values = ["17.46", "17.46", "17.45", "17.43", "26700.0", "465312.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2011
+code = "000562.SZ"
+trade_time = "2011-03-01 11:30:00"
+values = ["19.08", "19.09", "19.07", "19.05", "48800.0", "929728.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2011
+code = "000562.SZ"
+trade_time = "2011-03-15 11:30:00"
+values = ["17.32", "17.35", "17.32", "17.42", "11200.0", "195120.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2011
+code = "000562.SZ"
+trade_time = "2011-04-06 11:30:00"
+values = ["18.31", "18.31", "18.3", "18.29", "35200.0", "643920.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2011
+code = "000562.SZ"
+trade_time = "2011-07-04 11:30:00"
+values = ["17.21", "17.22", "17.21", "17.24", "32500.0", "560352.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000522.SZ"
+trade_time = "2010-01-05 11:30:00"
+values = ["12.94", "12.95", "12.93", "12.96", "38000.0", "492336.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000522.SZ"
+trade_time = "2010-01-06 11:30:00"
+values = ["12.96", "12.97", "12.95", "13.02", "9100.0", "118480.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000522.SZ"
+trade_time = "2010-01-11 11:30:00"
+values = ["12.72", "12.72", "12.7", "12.68", "35900.0", "455408.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000522.SZ"
+trade_time = "2010-03-01 11:30:00"
+values = ["12.47", "12.48", "12.47", "12.53", "17400.0", "218080.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000522.SZ"
+trade_time = "2010-03-23 11:30:00"
+values = ["12.24", "12.26", "12.24", "12.22", "19600.0", "239572.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000522.SZ"
+trade_time = "2010-04-09 11:30:00"
+values = ["12.61", "12.64", "12.61", "12.6", "48400.0", "610048.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000522.SZ"
+trade_time = "2010-04-21 11:30:00"
+values = ["13.43", "13.43", "13.41", "13.44", "41000.0", "550928.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000522.SZ"
+trade_time = "2010-05-31 11:30:00"
+values = ["15.06", "15.06", "15.05", "15.03", "45100.0", "677952.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000522.SZ"
+trade_time = "2010-06-25 11:30:00"
+values = ["12.01", "12.02", "12.01", "12.03", "40700.0", "489576.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000522.SZ"
+trade_time = "2010-07-23 11:30:00"
+values = ["11.98", "11.99", "11.98", "12.0", "19400.0", "232896.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000522.SZ"
+trade_time = "2010-07-28 11:30:00"
+values = ["12.15", "12.16", "12.15", "12.14", "43500.0", "528112.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000522.SZ"
+trade_time = "2010-10-19 11:30:00"
+values = ["15.25", "15.27", "15.25", "15.29", "30800.0", "470888.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000522.SZ"
+trade_time = "2010-11-03 11:30:00"
+values = ["18.16", "18.17", "18.15", "18.11", "20100.0", "364112.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000522.SZ"
+trade_time = "2010-11-08 11:30:00"
+values = ["19.63", "19.63", "19.62", "19.61", "75900.0", "1488512.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000522.SZ"
+trade_time = "2010-11-11 11:30:00"
+values = ["19.8", "19.82", "19.8", "19.83", "37800.0", "749568.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000522.SZ"
+trade_time = "2010-11-17 11:30:00"
+values = ["18.25", "18.25", "18.21", "18.29", "14100.0", "257904.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000522.SZ"
+trade_time = "2010-11-30 11:30:00"
+values = ["18.2", "18.2", "18.16", "18.21", "48800.0", "888576.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000522.SZ"
+trade_time = "2010-12-03 11:30:00"
+values = ["17.88", "17.88", "17.86", "17.84", "28300.0", "504992.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000522.SZ"
+trade_time = "2010-12-15 11:30:00"
+values = ["17.91", "17.92", "17.91", "17.9", "9400.0", "168264.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000522.SZ"
+trade_time = "2010-12-24 11:30:00"
+values = ["17.09", "17.1", "17.09", "17.07", "16200.0", "276448.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000522.SZ"
+trade_time = "2010-12-31 11:30:00"
+values = ["17.21", "17.23", "17.2", "17.38", "3000.0", "52152.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000527.SZ"
+trade_time = "2010-01-06 11:30:00"
+values = ["21.61", "21.63", "21.61", "21.53", "14600.0", "314352.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000527.SZ"
+trade_time = "2010-01-26 11:30:00"
+values = ["19.19", "19.19", "19.17", "19.13", "21700.0", "415168.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000527.SZ"
+trade_time = "2010-03-19 11:30:00"
+values = ["20.98", "20.98", "20.96", "21.03", "20400.0", "428952.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000527.SZ"
+trade_time = "2010-05-27 11:30:00"
+values = ["12.04", "12.05", "12.04", "12.02", "38200.0", "459312.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000527.SZ"
+trade_time = "2010-06-21 11:30:00"
+values = ["12.28", "12.29", "12.26", "12.22", "16500.0", "201548.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000527.SZ"
+trade_time = "2010-07-29 11:30:00"
+values = ["13.67", "13.68", "13.67", "13.62", "12700.0", "173024.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000527.SZ"
+trade_time = "2010-08-30 11:30:00"
+values = ["15.04", "15.04", "15.01", "14.98", "25200.0", "377472.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000527.SZ"
+trade_time = "2010-09-01 11:30:00"
+values = ["14.96", "14.96", "14.94", "14.98", "29400.0", "440256.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000527.SZ"
+trade_time = "2010-09-07 11:30:00"
+values = ["15.24", "15.25", "15.23", "15.21", "3400.0", "51728.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000527.SZ"
+trade_time = "2010-09-21 11:30:00"
+values = ["15.12", "15.13", "15.12", "15.11", "19600.0", "296128.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000527.SZ"
+trade_time = "2010-10-27 11:30:00"
+values = ["18.85", "18.87", "18.83", "18.9", "11400.0", "215456.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000527.SZ"
+trade_time = "2010-10-29 11:30:00"
+values = ["17.89", "17.89", "17.86", "17.85", "7600.0", "135648.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000527.SZ"
+trade_time = "2010-11-05 11:30:00"
+values = ["17.44", "17.45", "17.43", "17.47", "34700.0", "606192.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000527.SZ"
+trade_time = "2010-11-16 11:30:00"
+values = ["16.33", "16.34", "16.32", "16.35", "25300.0", "413696.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000527.SZ"
+trade_time = "2010-12-02 11:30:00"
+values = ["16.52", "16.54", "16.52", "16.51", "31500.0", "519968.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000527.SZ"
+trade_time = "2010-12-09 11:30:00"
+values = ["15.93", "15.94", "15.93", "15.91", "19200.0", "305552.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000527.SZ"
+trade_time = "2010-12-16 11:30:00"
+values = ["17.19", "17.2", "17.18", "17.21", "26500.0", "456056.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000527.SZ"
+trade_time = "2010-12-31 11:30:00"
+values = ["17.09", "17.1", "17.06", "17.18", "8900.0", "152880.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000562.SZ"
+trade_time = "2010-01-15 11:30:00"
+values = ["24.43", "24.44", "24.43", "24.48", "11000.0", "269336.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000562.SZ"
+trade_time = "2010-01-20 11:30:00"
+values = ["23.93", "23.95", "23.93", "23.92", "2700.0", "64584.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000562.SZ"
+trade_time = "2010-04-19 11:30:00"
+values = ["19.93", "19.93", "19.92", "19.99", "17100.0", "341896.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000562.SZ"
+trade_time = "2010-04-20 11:30:00"
+values = ["18.87", "18.88", "18.84", "18.98", "10000.0", "189832.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000562.SZ"
+trade_time = "2010-05-11 11:30:00"
+values = ["16.65", "16.65", "16.65", "16.7", "3700.0", "61808.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000562.SZ"
+trade_time = "2010-05-17 11:30:00"
+values = ["15.58", "15.59", "15.57", "15.62", "18600.0", "290444.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000562.SZ"
+trade_time = "2010-06-04 11:30:00"
+values = ["16.58", "16.6", "16.57", "16.61", "40000.0", "664224.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000562.SZ"
+trade_time = "2010-07-20 11:30:00"
+values = ["15.24", "15.24", "15.22", "15.17", "7500.0", "113744.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000562.SZ"
+trade_time = "2010-07-21 11:30:00"
+values = ["15.46", "15.46", "15.45", "15.42", "16600.0", "256048.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000562.SZ"
+trade_time = "2010-09-01 11:30:00"
+values = ["17.32", "17.33", "17.32", "17.28", "30000.0", "518432.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000562.SZ"
+trade_time = "2010-09-15 11:30:00"
+values = ["17.17", "17.18", "17.16", "17.08", "10800.0", "184424.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000562.SZ"
+trade_time = "2010-11-11 11:30:00"
+values = ["22.48", "22.5", "22.48", "22.53", "19200.0", "432608.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000562.SZ"
+trade_time = "2010-11-18 11:30:00"
+values = ["18.7", "18.71", "18.7", "18.73", "13400.0", "250928.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000562.SZ"
+trade_time = "2010-12-07 11:30:00"
+values = ["19.0", "19.02", "19.0", "19.04", "55300.0", "1052928.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2010
+code = "000562.SZ"
+trade_time = "2010-12-20 11:30:00"
+values = ["17.63", "17.65", "17.63", "17.66", "52200.0", "921720.0"]
+reason = "source close outside reported low/high at 11:30; preserve exact source values"
+
+[[tasks.minute_history.metadata_exceptions]]
+codes = ["000611.SZ", "000861.SZ", "002018.SZ", "600209.SH", "600297.SH", "600555.SH", "600614.SH", "600647.SH", "600687.SH", "600856.SH"]
+start_date = "20000101"
+end_date = "20051231"
+missing_fields = ["industry_name", "sector_list"]
+reason = "2000-2005年未找到可靠的同期行业分类和板块归属来源，按用户确认保留股票并接受这两项缺失"
+
+# Source days with 240 empty bars and no matching cached daily record.
+[tasks.minute_history.source_blank_days]
+"000638.SZ" = [
+    "20090105", "20090106", "20090107", "20090108", "20090109", "20090112", "20090113", "20090114",
+    "20090115", "20090116", "20090119", "20090120", "20090121", "20090122", "20090123", "20090202",
+    "20090203", "20090204", "20090205", "20090206", "20090209", "20090210", "20090211", "20090212",
+    "20090213", "20090216", "20090217", "20090218", "20090219", "20090220", "20090223", "20090224",
+    "20090225", "20090226", "20090227", "20090302", "20090303", "20090304", "20090305", "20090306",
+    "20090309", "20090310", "20090311", "20090312", "20090313", "20090316", "20090317", "20090318",
+    "20090319", "20090320", "20090323", "20090324", "20090325", "20090326", "20090327", "20090330",
+    "20090331", "20090401", "20090402", "20090403", "20090407", "20090408", "20090409", "20090410",
+    "20090413", "20090414", "20090415", "20090416", "20090417", "20090420", "20090421", "20090422",
+    "20090423", "20090424", "20090427", "20090428", "20090429", "20090430", "20090504", "20090505",
+    "20090506", "20090507", "20090508", "20090511", "20090512", "20090513", "20090514", "20090515",
+    "20090518", "20090519", "20090520", "20090521", "20090522", "20090525", "20090526", "20090527",
+    "20090601", "20090602", "20090603", "20090604",
+]
+"000995.SZ" = [
+    "20050104",
+]
+"600270.SH" = [
+    "20050104",
+]
+"600747.SH" = [
+    "20050104",
+]
+
+[tasks.minute_history.paths]
+annual_cache_dir = 'D:\tool\dataset\source_data\tushare\minute_history_dependencies'
+latest_factor_file = 'D:\tool\dataset\source_data\source_data\latest_adj_factor.json'
+source_root = 'D:\BaiduNetdiskDownload'
+factor_dir = 'D:\BaiduNetdiskDownload\复权\历史全量复权因子'
+anchor_file = 'D:\BaiduNetdiskDownload\复权\复权因子\2026\2026-11\2026-11-30\2026-11-30.csv'
+output_root = 'D:\tool\dataset\source_data\quant_data'
+cache_dir = 'D:\BaiduNetdiskDownload\复权\minute_history_dependencies'
+report_dir = 'D:\tool\dataset\source_data\quant_data\reports\minute_history'
+
+[tasks.minute_history.execution]
+max_runtime_seconds = 86400
+max_rows_per_day = 600
+min_free_bytes = 21474836480
+max_open_files = 256
+max_workers = 1
+checkpoint_every_securities = 10
+
+[tasks.minute_history.annual]
+skip_tushare_enrichment = true
+cache_only_apis = ["moneyflow", "margin_detail", "block_trade", "stk_limit"]
+nonblocking_apis = ["namechange", "stock_basic", "index_member_all", "stk_limit", "moneyflow", "margin_detail", "block_trade", "daily", "daily_basic"]
+market_daily_apis = ["daily", "daily_basic"]
+api_workers = 2
+market_daily_workers = 4
+basic_metadata_prefetch_workers = 4
+max_partitions_per_query = 100
+max_total_rows = 20000000
+max_memory_bytes = 8589934592
+output_source_multiplier = 4.0
+amount_rounding_tolerance_yuan = "0.0051"
+max_difference_examples = 100
+supplier_difference_policy = "report_source_preserved"
+
+[tasks.minute_history.annual.response_limits]
+daily = 6000
+daily_basic = 6000
+moneyflow = 6000
+margin_detail = 6000
+block_trade = 1000
+stk_limit = 7800
+namechange = 10000
+index_member_all = 7000
+
+[tasks.minute_history.annual.fields]
+daily = "ts_code,trade_date,open,high,low,close,pre_close,vol,amount"
+daily_basic = "ts_code,trade_date,turnover_rate,turnover_rate_f,volume_ratio,float_share"
+stk_limit = "ts_code,trade_date,up_limit,down_limit"
+namechange = "ts_code,name,start_date,end_date"
+index_member_all = "ts_code,in_date,out_date,l1_name,l2_name,l3_name"
+
+[tasks.minute_history.annual.market_daily_supplemental_fields]
+daily_basic = ["ts_code,trade_date,pe_ttm,total_mv,circ_mv", "ts_code,trade_date,pe,pb,ps,ps_ttm,dv_ratio,dv_ttm,total_share,free_share"]
+
+[tasks.minute_history.features]
+offline = false
+timeout_seconds = 90
+max_attempts = 4
+interval_seconds = 0.5
+tushare_requests_per_minute = 200
+backoff_seconds = 3
+provider_cooldown_seconds = 120
+sample_timeout_seconds = 25
+sample_max_attempts = 1
+sample_interval_seconds = 0
+sample_daily_basic_fields = "ts_code,trade_date,turnover_rate,turnover_rate_f,volume_ratio,float_share"
+sample_daily_market_fields = "ts_code,trade_date,pe_ttm,total_mv,circ_mv"
+max_response_bytes = 16777216
+sample_daily_apis = ["daily", "daily_basic"]
+enrich_training_samples = true
+local_metadata_reference_file = "D:\\path\\to\\quant_data\\hs_quant_base_YYYYMMDD.json"
+local_metadata_reference_date = "YYYYMMDD"
+local_metadata_encoding = "utf-8"
+local_sector_reference_file = "D:\\path\\to\\stock_base_info.json"
+local_sector_reference_date = "YYYYMMDD"
+local_sector_encoding = "utf-8"
+historical_metadata_root = "D:\\path\\to\\a_share_metadata"
+max_rows_per_response = 2000
+# Only reviewed daily numeric groups; archives and unverified factors are separate tasks.
+training_daily_apis = ["moneyflow", "margin_detail", "block_trade", "stk_limit"]
+
+[[tasks.minute_history.samples]]
+code = "000001.SZ"
+dates = ["20250102"]
+
+[[tasks.minute_history.samples]]
+code = "000002.SZ"
+dates = ["20250102"]
+
+[[tasks.minute_history.samples]]
+code = "000333.SZ"
+dates = ["20250102"]
+
+[[tasks.minute_history.samples]]
+code = "300750.SZ"
+dates = ["20250102"]
+
+[[tasks.minute_history.samples]]
+code = "600000.SH"
+dates = ["20250102"]
+
+[[tasks.minute_history.samples]]
+code = "600036.SH"
+dates = ["20250102"]
+
+[[tasks.minute_history.samples]]
+code = "601318.SH"
+dates = ["20250102"]
+
+[[tasks.minute_history.samples]]
+code = "688981.SH"
+dates = ["20250102"]
+
+[[tasks.minute_history.samples]]
+code = "000858.SZ"
+dates = ["20250102"]
+
+[[tasks.minute_history.samples]]
+code = "600519.SH"
+dates = ["20250102"]
+
+[[tasks.minute_history.features.probes]]
+api = "daily"
+params = { ts_code = "000001.SZ", trade_date = "20250102" }
+
+[[tasks.minute_history.features.probes]]
+api = "daily_basic"
+params = { ts_code = "000001.SZ", trade_date = "20250102" }
+
+[[tasks.minute_history.features.probes]]
+api = "daily"
+params = { ts_code = "000001.SZ", trade_date = "20000104" }
+
+[[tasks.minute_history.features.probes]]
+api = "daily_basic"
+params = { ts_code = "000001.SZ", trade_date = "20000104" }
+
+[[tasks.minute_history.features.probes]]
+api = "daily"
+params = { ts_code = "430047.BJ", trade_date = "20250102" }
+
+[[tasks.minute_history.features.probes]]
+api = "trade_cal"
+params = { exchange = "SSE", start_date = "20250101", end_date = "20250110" }
+
+[[tasks.minute_history.features.probes]]
+api = "stock_basic"
+params = { exchange = "", list_status = "D", limit = 10 }
+
+[[tasks.minute_history.features.probes]]
+api = "namechange"
+params = { ts_code = "000001.SZ", limit = 10 }
+
+[[tasks.minute_history.features.probes]]
+api = "stk_limit"
+params = { ts_code = "000001.SZ", trade_date = "20250102" }
+
+[[tasks.minute_history.features.probes]]
+api = "suspend_d"
+params = { ts_code = "000001.SZ", start_date = "20250101", end_date = "20250110" }
+
+[[tasks.minute_history.features.probes]]
+api = "moneyflow"
+params = { ts_code = "000001.SZ", trade_date = "20250102" }
+
+[[tasks.minute_history.features.probes]]
+api = "margin_detail"
+params = { ts_code = "000001.SZ", trade_date = "20250102" }
+
+[[tasks.minute_history.features.probes]]
+api = "hk_hold"
+params = { ts_code = "000001.SZ", trade_date = "20240816" }
+
+[[tasks.minute_history.features.probes]]
+api = "dividend"
+params = { ts_code = "000001.SZ", limit = 10 }
+
+[[tasks.minute_history.features.probes]]
+api = "income"
+params = { ts_code = "000001.SZ", period = "20241231", limit = 10 }
+
+[[tasks.minute_history.features.probes]]
+api = "balancesheet"
+params = { ts_code = "000001.SZ", period = "20241231", limit = 10 }
+
+[[tasks.minute_history.features.probes]]
+api = "cashflow"
+params = { ts_code = "000001.SZ", period = "20241231", limit = 10 }
+
+[[tasks.minute_history.features.probes]]
+api = "fina_indicator"
+params = { ts_code = "000001.SZ", period = "20241231", limit = 10 }
+
+[[tasks.minute_history.features.probes]]
+api = "top10_holders"
+params = { ts_code = "000001.SZ", period = "20241231", limit = 10 }
+
+[[tasks.minute_history.features.probes]]
+api = "index_member_all"
+params = { ts_code = "000001.SZ", limit = 10 }
+
+# 量化特征补充探测；只测参数样本，不代表全历史覆盖。
+
+[[tasks.minute_history.features.probes]]
+api = "daily"
+params = { ts_code = "000001.SZ", trade_date = "20250103" }
+
+[[tasks.minute_history.features.probes]]
+api = "daily_basic"
+params = { ts_code = "000001.SZ", trade_date = "20250103" }
+
+[[tasks.minute_history.features.probes]]
+api = "adj_factor"
+params = { ts_code = "000001.SZ", trade_date = "20250103" }
+
+[[tasks.minute_history.features.probes]]
+api = "weekly"
+params = { ts_code = "000001.SZ", trade_date = "20250103" }
+
+[[tasks.minute_history.features.probes]]
+api = "monthly"
+params = { ts_code = "000001.SZ", trade_date = "20250131" }
+
+[[tasks.minute_history.features.probes]]
+api = "moneyflow"
+params = { ts_code = "000001.SZ", trade_date = "20250103" }
+
+[[tasks.minute_history.features.probes]]
+api = "margin_detail"
+params = { ts_code = "000001.SZ", trade_date = "20250103" }
+
+[[tasks.minute_history.features.probes]]
+api = "stk_limit"
+params = { ts_code = "000001.SZ", trade_date = "20250103" }
+
+[[tasks.minute_history.features.probes]]
+api = "top_list"
+params = { trade_date = "20250103", limit = 5 }
+
+[[tasks.minute_history.features.probes]]
+api = "top_inst"
+params = { trade_date = "20250103", limit = 5 }
+
+[[tasks.minute_history.features.probes]]
+api = "block_trade"
+params = { ts_code = "000001.SZ", start_date = "20250101", end_date = "20250131", limit = 5 }
+
+[[tasks.minute_history.features.probes]]
+api = "pledge_stat"
+params = { ts_code = "000001.SZ", end_date = "20241231", limit = 5 }
+
+[[tasks.minute_history.features.probes]]
+api = "share_float"
+params = { ts_code = "000001.SZ", start_date = "20250101", end_date = "20251231", limit = 5 }
+
+[[tasks.minute_history.features.probes]]
+api = "repurchase"
+params = { ts_code = "000001.SZ", start_date = "20240101", end_date = "20251231", limit = 5 }
+
+[[tasks.minute_history.features.probes]]
+api = "stk_holdertrade"
+params = { ts_code = "000001.SZ", start_date = "20240101", end_date = "20251231", limit = 5 }
+
+[[tasks.minute_history.features.probes]]
+api = "top10_floatholders"
+params = { ts_code = "000001.SZ", period = "20241231", limit = 5 }
+
+[[tasks.minute_history.features.probes]]
+api = "fund_portfolio"
+params = { ts_code = "000001.OF", period = "20241231", limit = 5 }
+
+[[tasks.minute_history.features.probes]]
+api = "forecast"
+params = { ts_code = "000001.SZ", period = "20241231", limit = 5 }
+
+[[tasks.minute_history.features.probes]]
+api = "express"
+params = { ts_code = "000001.SZ", period = "20241231", limit = 5 }
+
+[[tasks.minute_history.features.probes]]
+api = "index_daily"
+params = { ts_code = "000001.SH", trade_date = "20250103" }
+
+[[tasks.minute_history.features.probes]]
+api = "index_weight"
+params = { index_code = "000300.SH", start_date = "20250101", end_date = "20250131", limit = 5 }
+
+[[tasks.minute_history.features.probes]]
+api = "ths_index"
+params = { exchange = "A", type = "N", limit = 5 }
+
+[[tasks.minute_history.features.probes]]
+api = "dc_index"
+params = { trade_date = "20250103", limit = 5 }
+
+[[tasks.minute_history.features.probes]]
+api = "ci_daily"
+params = { ts_code = "CI005001.CI", trade_date = "20250103", limit = 5 }
+
+[[tasks.minute_history.features.probes]]
+api = "sw_daily"
+params = { ts_code = "801780.SI", trade_date = "20250103", limit = 5 }
+
+[[tasks.minute_history.features.probes]]
+api = "stk_factor_pro"
+params = { ts_code = "000001.SZ", trade_date = "20250103" }
+
+
+[[tasks.minute_history.features.probes]]
+api = "monthly"
+params = { ts_code = "000001.SZ", start_date = "20250101", end_date = "20250131" }
+
+[[tasks.minute_history.features.probes]]
+api = "index_daily"
+params = { ts_code = "000001.SH", trade_date = "20250103" }
+
+[[tasks.minute_history.features.probes]]
+api = "pledge_stat"
+params = { ts_code = "600519.SH", limit = 5 }
+
+[[tasks.minute_history.features.probes]]
+api = "block_trade"
+params = { start_date = "20250102", end_date = "20250103", limit = 5 }
+
+[[tasks.minute_history.features.probes]]
+api = "share_float"
+params = { start_date = "20250101", end_date = "20250110", limit = 5 }
+
+[[tasks.minute_history.features.probes]]
+api = "repurchase"
+params = { start_date = "20250101", end_date = "20250110", limit = 5 }
+
+[[tasks.minute_history.features.probes]]
+api = "forecast"
+params = { period = "20241231", limit = 5 }
+
+[[tasks.minute_history.features.probes]]
+api = "express"
+params = { period = "20241231", limit = 5 }
+
 [credentials]
+tushare_url = "http://tl.kaixin8.top/tushare/sdk"
 # 当前离线任务不调用 Tushare，可留空；example 永远不填真实 token。
 tushare_token = ""
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2017
+code = "002164.SZ"
+trade_time = "2017-11-09 11:30:00"
+values = ["9.86", "9.86", "9.86", "9.85", "2400.0", "23656.0"]
+reason = "source close outside reported low/high at morning session end; preserve raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2017
+code = "300253.SZ"
+trade_time = "2017-11-10 11:30:00"
+values = ["7.43", "7.43", "7.43", "7.42", "23000.0", "170888.0"]
+reason = "source close outside reported low/high at morning session end; preserve raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2017
+code = "300258.SZ"
+trade_time = "2017-12-27 11:30:00"
+values = ["14.74", "14.74", "14.7", "14.69", "12300.0", "180519.0"]
+reason = "source close outside reported low/high at morning session end; preserve raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2017
+code = "300308.SZ"
+trade_time = "2017-06-06 11:30:00"
+values = ["32.21", "32.21", "32.21", "32.22", "0.0", "1160.0"]
+reason = "source close outside reported low/high at morning session end; preserve raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2017
+code = "300455.SZ"
+trade_time = "2017-09-22 11:30:00"
+values = ["11.23", "11.23", "11.22", "11.21", "8500.0", "94475.0"]
+reason = "source close outside reported low/high at morning session end; preserve raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2017
+code = "300512.SZ"
+trade_time = "2017-06-01 11:30:00"
+values = ["19.6", "19.61", "19.6", "19.62", "29800.0", "584272.0"]
+reason = "source close outside reported low/high at morning session end; preserve raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2017
+code = "600260.SH"
+trade_time = "2017-10-30 11:30:00"
+values = ["30.79", "30.8", "30.77", "30.75", "33700.0", "1037504.0"]
+reason = "source close outside reported low/high at morning session end; preserve raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2017
+code = "600785.SH"
+trade_time = "2017-11-09 11:30:00"
+values = ["21.99", "21.99", "21.99", "21.97", "1300.0", "28588.0"]
+reason = "source close outside reported low/high at morning session end; preserve raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2017
+code = "600872.SH"
+trade_time = "2017-07-10 11:30:00"
+values = ["17.99", "18.0", "17.99", "17.97", "1100.0", "19792.0"]
+reason = "source close outside reported low/high at morning session end; preserve raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2018
+code = "000065.SZ"
+trade_time = "2018-08-13 11:30:00"
+values = ["9.02", "9.02", "9.02", "9.01", "100.0", "902.0"]
+reason = "source close outside reported low/high at morning session end; preserve raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2018
+code = "000731.SZ"
+trade_time = "2018-10-09 11:30:00"
+values = ["5.62", "5.62", "5.61", "5.6", "50400.0", "282932.0"]
+reason = "source close outside reported low/high at morning session end; preserve raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2018
+code = "000948.SZ"
+trade_time = "2018-08-30 11:30:00"
+values = ["10.01", "10.01", "10.01", "10.0", "100.0", "1001.0"]
+reason = "source close outside reported low/high at morning session end; preserve raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2018
+code = "002403.SZ"
+trade_time = "2018-06-22 11:30:00"
+values = ["9.0", "9.0", "9.0", "9.01", "0.0", "0.0"]
+reason = "source close outside reported low/high at morning session end; preserve raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2018
+code = "002445.SZ"
+trade_time = "2018-10-22 11:30:00"
+values = ["2.52", "2.53", "2.52", "2.51", "51800.0", "130552.0"]
+reason = "source close outside reported low/high at morning session end; preserve raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2018
+code = "002446.SZ"
+trade_time = "2018-08-14 11:30:00"
+values = ["6.8", "6.8", "6.8", "6.79", "8300.0", "56440.0"]
+reason = "source close outside reported low/high at morning session end; preserve raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2018
+code = "002597.SZ"
+trade_time = "2018-07-10 11:30:00"
+values = ["20.88", "20.93", "20.88", "20.87", "9700.0", "202712.0"]
+reason = "source close outside reported low/high at morning session end; preserve raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2018
+code = "002737.SZ"
+trade_time = "2018-02-28 11:30:00"
+values = ["36.72", "36.74", "36.71", "36.7", "2800.0", "102728.0"]
+reason = "source close outside reported low/high at morning session end; preserve raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2018
+code = "300114.SZ"
+trade_time = "2018-08-21 11:30:00"
+values = ["9.74", "9.74", "9.74", "9.73", "300.0", "2922.0"]
+reason = "source close outside reported low/high at morning session end; preserve raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2018
+code = "300409.SZ"
+trade_time = "2018-08-08 11:30:00"
+values = ["19.4", "19.42", "19.4", "19.36", "7100.0", "137800.0"]
+reason = "source close outside reported low/high at morning session end; preserve raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2018
+code = "300523.SZ"
+trade_time = "2018-08-21 11:30:00"
+values = ["68.9", "68.9", "68.79", "68.64", "12500.0", "859644.0"]
+reason = "source close outside reported low/high at morning session end; preserve raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2018
+code = "300637.SZ"
+trade_time = "2018-08-15 11:30:00"
+values = ["26.22", "26.25", "26.22", "26.21", "2200.0", "55904.0"]
+reason = "source close outside reported low/high at morning session end; preserve raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2018
+code = "300696.SZ"
+trade_time = "2018-06-15 11:30:00"
+values = ["33.5", "33.5", "33.5", "33.47", "500.0", "16752.0"]
+reason = "source close outside reported low/high at morning session end; preserve raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2018
+code = "300697.SZ"
+trade_time = "2018-09-20 11:30:00"
+values = ["11.69", "11.69", "11.69", "11.68", "8900.0", "104040.0"]
+reason = "source close outside reported low/high at morning session end; preserve raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2018
+code = "300717.SZ"
+trade_time = "2018-11-19 11:30:00"
+values = ["16.72", "16.72", "16.72", "16.75", "11400.0", "190608.0"]
+reason = "source close outside reported low/high at morning session end; preserve raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2018
+code = "600283.SH"
+trade_time = "2018-06-25 11:30:00"
+values = ["10.88", "10.88", "10.88", "10.87", "100.0", "1088.0"]
+reason = "source close outside reported low/high at morning session end; preserve raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2018
+code = "600439.SH"
+trade_time = "2018-03-29 11:30:00"
+values = ["6.0", "6.02", "6.0", "5.99", "62600.0", "376176.0"]
+reason = "source close outside reported low/high at morning session end; preserve raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2018
+code = "603608.SH"
+trade_time = "2018-01-30 11:30:00"
+values = ["10.95", "10.95", "10.95", "10.93", "2900.0", "31754.0"]
+reason = "source close outside reported low/high at morning session end; preserve raw values"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2009
+code = "000515.SZ"
+trade_time = "2009-02-11 11:30:00"
+values = ["13.79", "13.8", "13.79", "13.84", "8600.0", "118637.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_numeric_exceptions]]
+year = 2003
+code = "600350.SH"
+trade_time = "2003-01-03 13:44:00"
+values = ["4.1", "4.1", "4.1", "4.1", "500.0", "-846.0"]
+reason = "Preserve the exact source amount correction; daily volume matches and minute amount differs from cached Tushare daily amount by 1 CNY"
+
+[[tasks.minute_history.source_numeric_exceptions]]
+year = 2003
+code = "600383.SH"
+trade_time = "2003-01-29 10:52:00"
+values = ["18.8", "18.8", "18.65", "18.65", "500.0", "-25057.0"]
+reason = "Preserve the exact source amount correction; daily volume matches and minute amount differs from cached Tushare daily amount by 1 CNY"
+
+[[tasks.minute_history.source_numeric_exceptions]]
+year = 2003
+code = "600383.SH"
+trade_time = "2003-10-22 14:20:00"
+values = ["11.37", "11.37", "11.35", "11.35", "800.0", "-23684.0"]
+reason = "Preserve the exact source amount correction; daily volume matches and minute amount differs from cached Tushare daily amount by 1 CNY"
+
+[[tasks.minute_history.source_numeric_exceptions]]
+year = 2004
+code = "000159.SZ"
+trade_time = "2004-09-27 15:00:00"
+values = ["5.64", "5.64", "5.64", "5.64", "0.0", "-1.25"]
+reason = "Preserve the zero-volume closing amount correction; the exact minute sum reconciles to cached Tushare daily amount"
+
+[[tasks.minute_history.source_numeric_exceptions]]
+year = 2004
+code = "000159.SZ"
+trade_time = "2004-12-20 15:00:00"
+values = ["5.12", "5.12", "5.12", "5.12", "0.0", "-0.13"]
+reason = "Preserve the source closing amount correction; daily volume matches and minute amount differs from cached Tushare daily amount by 0.02 CNY"
+
+[[tasks.minute_history.source_numeric_exceptions]]
+year = 2004
+code = "600295.SH"
+trade_time = "2004-12-27 15:00:00"
+values = ["4.52", "4.52", "4.5", "4.52", "0.0", "-1.0"]
+reason = "Preserve the zero-volume closing amount correction; exact daily volume and amount match cached Tushare daily data"
+
+[[tasks.minute_history.source_numeric_exceptions]]
+year = 2004
+code = "600383.SH"
+trade_time = "2004-06-25 15:00:00"
+values = ["10.57", "10.57", "10.57", "10.57", "0.0", "-1.0"]
+reason = "Preserve the zero-volume closing amount correction; exact daily volume and amount match cached Tushare daily data"
+
+[[tasks.minute_history.source_numeric_exceptions]]
+year = 2004
+code = "600528.SH"
+trade_time = "2004-07-09 15:00:00"
+values = ["6.45", "6.45", "6.45", "6.45", "0.0", "-4.0"]
+reason = "Preserve the zero-volume closing amount correction; exact daily volume and amount match cached Tushare daily data"
+
+[[tasks.minute_history.source_numeric_exceptions]]
+year = 2004
+code = "600533.SH"
+trade_time = "2004-08-25 15:00:00"
+values = ["11.37", "11.37", "11.37", "11.37", "0.0", "-1.0"]
+reason = "Preserve the zero-volume closing amount correction; exact daily volume and amount match cached Tushare daily data"
+
+[[tasks.minute_history.source_numeric_exceptions]]
+year = 2004
+code = "600588.SH"
+trade_time = "2004-11-25 15:00:00"
+values = ["22.69", "22.69", "22.69", "22.69", "0.0", "-1.0"]
+reason = "Preserve the zero-volume closing amount correction; exact daily volume and amount match cached Tushare daily data"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2009
+code = "000515.SZ"
+trade_time = "2009-02-25 11:30:00"
+values = ["14.38", "14.39", "14.38", "14.37", "16000.0", "230093.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2009
+code = "000522.SZ"
+trade_time = "2009-02-05 11:30:00"
+values = ["6.4", "6.4", "6.39", "6.38", "3800.0", "24224.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2009
+code = "000522.SZ"
+trade_time = "2009-03-09 11:30:00"
+values = ["6.97", "6.97", "6.96", "6.95", "20500.0", "142500.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2009
+code = "000522.SZ"
+trade_time = "2009-04-09 11:30:00"
+values = ["6.93", "6.93", "6.93", "6.86", "5700.0", "39086.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2009
+code = "000522.SZ"
+trade_time = "2009-04-15 11:30:00"
+values = ["7.62", "7.63", "7.62", "7.61", "168800.0", "1285200.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2009
+code = "000522.SZ"
+trade_time = "2009-04-24 11:30:00"
+values = ["7.37", "7.38", "7.37", "7.36", "18000.0", "132384.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2009
+code = "000522.SZ"
+trade_time = "2009-04-27 11:30:00"
+values = ["7.67", "7.69", "7.67", "7.66", "20900.0", "160128.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2009
+code = "000522.SZ"
+trade_time = "2009-05-08 11:30:00"
+values = ["8.37", "8.38", "8.37", "8.36", "23500.0", "196336.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2009
+code = "000522.SZ"
+trade_time = "2009-09-11 11:30:00"
+values = ["7.84", "7.84", "7.83", "7.8", "10500.0", "81844.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2009
+code = "000522.SZ"
+trade_time = "2009-09-21 11:30:00"
+values = ["8.11", "8.11", "8.1", "8.07", "18000.0", "145296.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2009
+code = "000522.SZ"
+trade_time = "2009-10-09 11:30:00"
+values = ["7.58", "7.58", "7.57", "7.6", "5500.0", "41802.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2009
+code = "000522.SZ"
+trade_time = "2009-12-07 11:30:00"
+values = ["13.74", "13.75", "13.73", "13.72", "44000.0", "603792.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2009
+code = "000522.SZ"
+trade_time = "2009-12-18 11:30:00"
+values = ["12.66", "12.67", "12.65", "12.64", "17500.0", "221248.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2009
+code = "000527.SZ"
+trade_time = "2009-02-09 11:30:00"
+values = ["10.17", "10.18", "10.16", "10.15", "31700.0", "321856.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2009
+code = "000527.SZ"
+trade_time = "2009-04-07 11:30:00"
+values = ["11.09", "11.09", "11.09", "11.07", "23200.0", "256920.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2009
+code = "000527.SZ"
+trade_time = "2009-04-16 11:30:00"
+values = ["11.62", "11.62", "11.61", "11.6", "15400.0", "178608.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2009
+code = "000527.SZ"
+trade_time = "2009-04-17 11:30:00"
+values = ["11.3", "11.3", "11.29", "11.32", "59200.0", "669968.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2009
+code = "000527.SZ"
+trade_time = "2009-04-28 11:30:00"
+values = ["12.34", "12.35", "12.34", "12.36", "29400.0", "363512.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2009
+code = "000527.SZ"
+trade_time = "2009-06-08 11:30:00"
+values = ["12.89", "12.89", "12.89", "12.88", "7500.0", "96624.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2009
+code = "000527.SZ"
+trade_time = "2009-08-13 11:30:00"
+values = ["15.65", "15.65", "15.65", "15.62", "9600.0", "149944.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2009
+code = "000527.SZ"
+trade_time = "2009-08-17 11:30:00"
+values = ["14.75", "14.8", "14.75", "14.71", "8900.0", "130888.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2009
+code = "000527.SZ"
+trade_time = "2009-09-22 11:30:00"
+values = ["18.28", "18.3", "18.28", "18.21", "13700.0", "249504.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2009
+code = "000562.SZ"
+trade_time = "2009-01-22 11:30:00"
+values = ["13.4", "13.43", "13.4", "13.38", "49200.0", "658376.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2009
+code = "000562.SZ"
+trade_time = "2009-02-19 11:30:00"
+values = ["15.65", "15.69", "15.64", "15.7", "41300.0", "648432.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2009
+code = "000562.SZ"
+trade_time = "2009-03-30 11:30:00"
+values = ["16.11", "16.13", "16.11", "16.1", "46900.0", "755232.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2009
+code = "000562.SZ"
+trade_time = "2009-05-05 11:30:00"
+values = ["18.61", "18.61", "18.6", "18.59", "125200.0", "2327584.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2009
+code = "000562.SZ"
+trade_time = "2009-05-19 11:30:00"
+values = ["19.83", "19.85", "19.83", "19.81", "39400.0", "780672.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2009
+code = "000562.SZ"
+trade_time = "2009-08-27 11:30:00"
+values = ["20.6", "20.63", "20.58", "20.66", "42300.0", "873696.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2009
+code = "000562.SZ"
+trade_time = "2009-09-04 11:30:00"
+values = ["19.2", "19.2", "19.18", "19.12", "22200.0", "424528.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2009
+code = "000562.SZ"
+trade_time = "2009-10-13 11:30:00"
+values = ["18.97", "18.99", "18.97", "19.2", "4300.0", "82556.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2009
+code = "000562.SZ"
+trade_time = "2009-11-02 11:30:00"
+values = ["21.35", "21.35", "21.33", "21.37", "55500.0", "1185872.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2009
+code = "000562.SZ"
+trade_time = "2009-11-10 11:30:00"
+values = ["22.83", "22.84", "22.82", "22.75", "21400.0", "486848.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2009
+code = "000562.SZ"
+trade_time = "2009-11-20 11:30:00"
+values = ["23.96", "23.96", "23.95", "23.91", "12100.0", "289320.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2009
+code = "000562.SZ"
+trade_time = "2009-11-25 11:30:00"
+values = ["23.57", "23.57", "23.55", "23.51", "17500.0", "411376.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2009
+code = "000562.SZ"
+trade_time = "2009-11-27 11:30:00"
+values = ["22.16", "22.16", "22.15", "22.17", "55000.0", "1219536.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2009
+code = "000562.SZ"
+trade_time = "2009-12-22 11:30:00"
+values = ["22.36", "22.38", "22.35", "22.42", "8300.0", "186068.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2009
+code = "000569.SZ"
+trade_time = "2009-03-27 11:30:00"
+values = ["6.8", "6.81", "6.8", "6.85", "3900.0", "26708.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000515.SZ"
+trade_time = "2008-01-14 11:30:00"
+values = ["22.8", "22.87", "22.8", "22.88", "13800.0", "315508.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000515.SZ"
+trade_time = "2008-01-29 11:30:00"
+values = ["17.52", "17.52", "17.52", "17.53", "700.0", "12264.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000515.SZ"
+trade_time = "2008-02-19 11:30:00"
+values = ["20.72", "20.72", "20.72", "20.74", "6700.0", "138824.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000515.SZ"
+trade_time = "2008-03-19 11:30:00"
+values = ["17.68", "17.68", "17.68", "17.55", "3900.0", "68952.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000515.SZ"
+trade_time = "2008-04-18 11:30:00"
+values = ["13.8", "13.8", "13.8", "13.63", "5000.0", "69000.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000515.SZ"
+trade_time = "2008-04-30 11:30:00"
+values = ["13.85", "13.87", "13.85", "13.9", "17700.0", "245239.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000515.SZ"
+trade_time = "2008-05-07 11:30:00"
+values = ["14.38", "14.38", "14.38", "14.39", "33000.0", "474540.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000515.SZ"
+trade_time = "2008-05-14 11:30:00"
+values = ["16.34", "16.34", "16.28", "16.26", "17500.0", "285684.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000515.SZ"
+trade_time = "2008-05-27 11:30:00"
+values = ["16.44", "16.44", "16.44", "16.57", "1200.0", "19728.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000515.SZ"
+trade_time = "2008-05-29 11:30:00"
+values = ["16.5", "16.5", "16.5", "16.55", "400.0", "6600.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000515.SZ"
+trade_time = "2008-06-20 11:30:00"
+values = ["14.3", "14.31", "14.3", "14.55", "1500.0", "21457.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000522.SZ"
+trade_time = "2008-01-02 11:30:00"
+values = ["15.09", "15.09", "15.06", "14.85", "3300.0", "49744.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000522.SZ"
+trade_time = "2008-01-04 11:30:00"
+values = ["14.68", "14.7", "14.68", "14.77", "2400.0", "35251.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000522.SZ"
+trade_time = "2008-01-21 11:30:00"
+values = ["15.19", "15.19", "15.18", "15.25", "11000.0", "167023.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000522.SZ"
+trade_time = "2008-02-04 11:30:00"
+values = ["13.39", "13.4", "13.39", "13.36", "18400.0", "246519.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000522.SZ"
+trade_time = "2008-02-20 11:30:00"
+values = ["14.3", "14.31", "14.3", "14.26", "6600.0", "94382.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000522.SZ"
+trade_time = "2008-03-06 11:30:00"
+values = ["14.9", "14.93", "14.9", "14.89", "11400.0", "170052.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000522.SZ"
+trade_time = "2008-03-19 11:30:00"
+values = ["11.3", "11.3", "11.25", "11.44", "5800.0", "65425.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000522.SZ"
+trade_time = "2008-03-24 11:30:00"
+values = ["12.02", "12.02", "12.0", "11.8", "4700.0", "56462.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000522.SZ"
+trade_time = "2008-04-01 11:30:00"
+values = ["9.86", "9.88", "9.86", "10.0", "5300.0", "52268.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000522.SZ"
+trade_time = "2008-04-03 11:30:00"
+values = ["10.0", "10.0", "10.0", "10.1", "2400.0", "24000.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000522.SZ"
+trade_time = "2008-05-22 11:30:00"
+values = ["11.58", "11.58", "11.56", "11.64", "9700.0", "112290.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000522.SZ"
+trade_time = "2008-05-28 11:30:00"
+values = ["10.92", "10.92", "10.92", "10.93", "17400.0", "190008.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000522.SZ"
+trade_time = "2008-06-20 11:30:00"
+values = ["8.91", "8.91", "8.91", "8.78", "4900.0", "43659.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000522.SZ"
+trade_time = "2008-07-11 11:30:00"
+values = ["9.35", "9.36", "9.35", "9.43", "3700.0", "34625.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000522.SZ"
+trade_time = "2008-07-14 11:30:00"
+values = ["9.48", "9.5", "9.48", "9.44", "10800.0", "102572.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000522.SZ"
+trade_time = "2008-07-17 11:30:00"
+values = ["9.8", "9.8", "9.79", "9.65", "3300.0", "32339.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000522.SZ"
+trade_time = "2008-08-22 11:30:00"
+values = ["6.94", "6.94", "6.9", "6.89", "19200.0", "132744.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000522.SZ"
+trade_time = "2008-11-20 11:30:00"
+values = ["5.23", "5.23", "5.22", "5.21", "14900.0", "77904.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000527.SZ"
+trade_time = "2008-01-03 11:30:00"
+values = ["39.92", "39.92", "39.87", "40.24", "5700.0", "227445.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000527.SZ"
+trade_time = "2008-02-15 11:30:00"
+values = ["46.3", "46.3", "46.3", "46.21", "6900.0", "319470.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000527.SZ"
+trade_time = "2008-03-17 11:30:00"
+values = ["30.22", "30.22", "30.2", "30.38", "7400.0", "223500.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000527.SZ"
+trade_time = "2008-03-21 11:30:00"
+values = ["32.25", "32.25", "32.2", "31.99", "10800.0", "347815.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000527.SZ"
+trade_time = "2008-04-18 11:30:00"
+values = ["26.87", "26.87", "26.86", "26.91", "12700.0", "341133.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000527.SZ"
+trade_time = "2008-04-28 11:30:00"
+values = ["32.32", "32.4", "32.32", "31.85", "5200.0", "168184.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000527.SZ"
+trade_time = "2008-05-29 11:30:00"
+values = ["17.65", "17.68", "17.64", "17.87", "6500.0", "114721.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000527.SZ"
+trade_time = "2008-07-17 11:30:00"
+values = ["12.36", "12.36", "12.31", "12.38", "2700.0", "33353.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000527.SZ"
+trade_time = "2008-08-27 11:30:00"
+values = ["8.05", "8.07", "8.05", "8.04", "14600.0", "117538.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000527.SZ"
+trade_time = "2008-09-01 11:30:00"
+values = ["8.83", "8.83", "8.8", "8.76", "16100.0", "142061.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000527.SZ"
+trade_time = "2008-09-26 11:30:00"
+values = ["10.4", "10.4", "10.35", "10.34", "7700.0", "79970.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000527.SZ"
+trade_time = "2008-11-11 11:30:00"
+values = ["8.09", "8.09", "8.09", "8.05", "9900.0", "80091.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000527.SZ"
+trade_time = "2008-11-21 11:30:00"
+values = ["8.34", "8.35", "8.34", "8.23", "3800.0", "31721.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000527.SZ"
+trade_time = "2008-12-12 11:30:00"
+values = ["9.2", "9.2", "9.18", "9.23", "4600.0", "42310.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000562.SZ"
+trade_time = "2008-01-02 11:30:00"
+values = ["39.0", "39.03", "38.99", "38.88", "23300.0", "908593.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000562.SZ"
+trade_time = "2008-01-11 11:30:00"
+values = ["42.77", "42.77", "42.76", "42.89", "21000.0", "898107.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000562.SZ"
+trade_time = "2008-01-23 11:30:00"
+values = ["32.45", "32.49", "32.45", "32.52", "17300.0", "561627.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000562.SZ"
+trade_time = "2008-02-28 11:30:00"
+values = ["29.6", "29.67", "29.6", "29.57", "7200.0", "213275.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000562.SZ"
+trade_time = "2008-03-05 11:30:00"
+values = ["28.61", "28.62", "28.6", "28.66", "22600.0", "646576.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000562.SZ"
+trade_time = "2008-04-18 11:30:00"
+values = ["20.77", "20.78", "20.77", "20.5", "6000.0", "124626.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000562.SZ"
+trade_time = "2008-06-05 11:30:00"
+values = ["24.55", "24.55", "24.5", "24.49", "11100.0", "272396.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000562.SZ"
+trade_time = "2008-06-26 11:30:00"
+values = ["18.89", "18.89", "18.88", "18.93", "15600.0", "294656.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000562.SZ"
+trade_time = "2008-07-21 11:30:00"
+values = ["16.85", "16.88", "16.85", "16.84", "34000.0", "573287.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000562.SZ"
+trade_time = "2008-08-15 11:30:00"
+values = ["12.09", "12.09", "12.08", "12.13", "6200.0", "74936.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000569.SZ"
+trade_time = "2008-03-03 11:30:00"
+values = ["9.16", "9.17", "9.16", "9.19", "5900.0", "54047.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000569.SZ"
+trade_time = "2008-03-06 11:30:00"
+values = ["8.85", "8.87", "8.85", "8.83", "3000.0", "26560.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000569.SZ"
+trade_time = "2008-03-13 11:30:00"
+values = ["8.11", "8.11", "8.11", "8.18", "6800.0", "55148.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000569.SZ"
+trade_time = "2008-03-19 11:30:00"
+values = ["7.99", "8.0", "7.98", "7.92", "6800.0", "54377.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000569.SZ"
+trade_time = "2008-03-20 11:30:00"
+values = ["7.81", "7.81", "7.8", "7.79", "58700.0", "458347.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000569.SZ"
+trade_time = "2008-03-28 11:30:00"
+values = ["7.88", "7.88", "7.88", "7.87", "14400.0", "113472.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000569.SZ"
+trade_time = "2008-04-02 11:30:00"
+values = ["7.31", "7.31", "7.31", "7.02", "1900.0", "13889.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000569.SZ"
+trade_time = "2008-06-19 11:30:00"
+values = ["6.38", "6.38", "6.36", "6.47", "3500.0", "22322.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000569.SZ"
+trade_time = "2008-07-09 11:30:00"
+values = ["6.37", "6.37", "6.37", "6.39", "4000.0", "25480.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000569.SZ"
+trade_time = "2008-08-07 11:30:00"
+values = ["5.52", "5.52", "5.52", "5.54", "7900.0", "43608.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000569.SZ"
+trade_time = "2008-10-10 11:30:00"
+values = ["5.26", "5.26", "5.26", "5.27", "8800.0", "46288.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000569.SZ"
+trade_time = "2008-10-15 11:30:00"
+values = ["5.72", "5.72", "5.72", "5.73", "2600.0", "14872.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000569.SZ"
+trade_time = "2008-12-05 11:30:00"
+values = ["6.24", "6.24", "6.24", "6.26", "7400.0", "46176.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2008
+code = "000999.SZ"
+trade_time = "2008-09-09 11:30:00"
+values = ["13.65", "13.65", "13.65", "13.63", "100.0", "1365.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000515.SZ"
+trade_time = "2007-02-15 11:30:00"
+values = ["8.43", "8.44", "8.43", "8.42", "17700.0", "149244.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000515.SZ"
+trade_time = "2007-03-15 11:30:00"
+values = ["15.45", "15.45", "15.45", "15.44", "500.0", "7725.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000515.SZ"
+trade_time = "2007-04-10 11:30:00"
+values = ["14.9", "14.9", "14.87", "14.84", "16600.0", "246990.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000515.SZ"
+trade_time = "2007-04-16 11:30:00"
+values = ["15.95", "15.95", "15.95", "15.96", "1400.0", "22330.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000515.SZ"
+trade_time = "2007-04-27 11:30:00"
+values = ["16.6", "16.69", "16.6", "16.58", "26900.0", "446594.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000515.SZ"
+trade_time = "2007-06-06 11:30:00"
+values = ["16.2", "16.2", "16.17", "16.24", "19000.0", "307323.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000515.SZ"
+trade_time = "2007-07-13 11:30:00"
+values = ["11.37", "11.38", "11.37", "11.31", "8200.0", "93295.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000515.SZ"
+trade_time = "2007-08-09 11:30:00"
+values = ["15.05", "15.09", "15.05", "14.64", "2800.0", "42228.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000515.SZ"
+trade_time = "2007-12-11 11:30:00"
+values = ["19.16", "19.16", "19.16", "19.17", "6900.0", "132204.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000522.SZ"
+trade_time = "2007-01-30 11:30:00"
+values = ["5.38", "5.38", "5.38", "5.35", "4700.0", "25286.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000522.SZ"
+trade_time = "2007-02-06 11:30:00"
+values = ["5.32", "5.32", "5.32", "5.31", "35500.0", "188860.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000522.SZ"
+trade_time = "2007-02-12 11:30:00"
+values = ["5.95", "5.95", "5.94", "5.88", "7000.0", "41611.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000522.SZ"
+trade_time = "2007-03-26 11:30:00"
+values = ["7.18", "7.19", "7.18", "7.1", "5400.0", "38794.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000522.SZ"
+trade_time = "2007-04-03 11:30:00"
+values = ["6.85", "6.85", "6.85", "6.84", "27700.0", "189745.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000522.SZ"
+trade_time = "2007-05-16 11:30:00"
+values = ["10.03", "10.03", "10.02", "10.04", "65400.0", "655881.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000522.SZ"
+trade_time = "2007-05-17 11:30:00"
+values = ["10.3", "10.3", "10.29", "10.28", "28000.0", "288225.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000522.SZ"
+trade_time = "2007-06-07 11:30:00"
+values = ["9.01", "9.03", "9.01", "9.04", "9100.0", "82023.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000522.SZ"
+trade_time = "2007-06-29 11:30:00"
+values = ["8.4", "8.4", "8.4", "8.41", "70000.0", "588000.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000522.SZ"
+trade_time = "2007-07-18 11:30:00"
+values = ["8.8", "8.8", "8.78", "8.75", "12700.0", "111645.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000522.SZ"
+trade_time = "2007-08-13 11:30:00"
+values = ["10.48", "10.48", "10.47", "10.5", "36400.0", "381139.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000522.SZ"
+trade_time = "2007-08-24 11:30:00"
+values = ["11.54", "11.55", "11.53", "11.44", "8900.0", "102696.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000522.SZ"
+trade_time = "2007-09-06 11:30:00"
+values = ["11.75", "11.75", "11.75", "11.73", "29100.0", "341925.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000522.SZ"
+trade_time = "2007-09-07 11:30:00"
+values = ["11.28", "11.3", "11.28", "11.33", "12400.0", "140073.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000522.SZ"
+trade_time = "2007-10-16 11:30:00"
+values = ["12.2", "12.21", "12.18", "12.17", "14800.0", "180383.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000522.SZ"
+trade_time = "2007-10-22 11:30:00"
+values = ["12.5", "12.52", "12.5", "12.44", "8900.0", "111258.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000522.SZ"
+trade_time = "2007-11-16 11:30:00"
+values = ["10.05", "10.05", "10.05", "10.06", "100.0", "1005.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000522.SZ"
+trade_time = "2007-12-21 11:30:00"
+values = ["13.57", "13.6", "13.56", "13.63", "11500.0", "156352.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000527.SZ"
+trade_time = "2007-01-08 11:30:00"
+values = ["12.76", "12.77", "12.76", "12.86", "8000.0", "102121.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000527.SZ"
+trade_time = "2007-01-09 11:30:00"
+values = ["13.5", "13.5", "13.49", "13.41", "6800.0", "91744.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000527.SZ"
+trade_time = "2007-01-17 11:30:00"
+values = ["14.3", "14.3", "14.28", "14.2", "10300.0", "147166.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000527.SZ"
+trade_time = "2007-01-18 11:30:00"
+values = ["13.73", "13.73", "13.71", "13.74", "23000.0", "315530.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000527.SZ"
+trade_time = "2007-02-06 11:30:00"
+values = ["19.19", "19.19", "19.19", "19.32", "2200.0", "42218.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000527.SZ"
+trade_time = "2007-02-27 11:30:00"
+values = ["23.43", "23.43", "23.42", "23.4", "58200.0", "1363475.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000527.SZ"
+trade_time = "2007-03-05 11:30:00"
+values = ["25.18", "25.2", "25.18", "25.24", "16400.0", "413192.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000527.SZ"
+trade_time = "2007-03-27 11:30:00"
+values = ["27.79", "27.79", "27.73", "27.71", "36100.0", "1003084.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000527.SZ"
+trade_time = "2007-04-11 11:30:00"
+values = ["29.89", "29.89", "29.89", "29.93", "5600.0", "167384.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000527.SZ"
+trade_time = "2007-04-16 11:30:00"
+values = ["31.76", "31.76", "31.76", "31.75", "5900.0", "187384.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000527.SZ"
+trade_time = "2007-04-24 11:30:00"
+values = ["34.84", "34.85", "34.83", "34.46", "2000.0", "69672.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000527.SZ"
+trade_time = "2007-04-27 11:30:00"
+values = ["37.85", "37.85", "37.85", "37.69", "700.0", "26495.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000527.SZ"
+trade_time = "2007-05-17 11:30:00"
+values = ["37.53", "37.54", "37.53", "37.55", "3200.0", "120120.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000527.SZ"
+trade_time = "2007-05-29 11:30:00"
+values = ["48.79", "48.88", "48.79", "48.75", "20700.0", "1010213.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000527.SZ"
+trade_time = "2007-07-25 11:30:00"
+values = ["30.88", "30.9", "30.88", "30.91", "22000.0", "679665.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000527.SZ"
+trade_time = "2007-08-17 11:30:00"
+values = ["31.05", "31.1", "31.05", "31.02", "43400.0", "1347770.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000527.SZ"
+trade_time = "2007-09-12 11:30:00"
+values = ["32.6", "32.6", "32.6", "32.19", "3200.0", "104320.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000527.SZ"
+trade_time = "2007-09-17 11:30:00"
+values = ["37.05", "37.07", "37.05", "36.91", "11800.0", "437302.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000527.SZ"
+trade_time = "2007-10-10 11:30:00"
+values = ["38.4", "38.42", "38.38", "38.32", "32100.0", "1232638.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000527.SZ"
+trade_time = "2007-10-30 11:30:00"
+values = ["36.16", "36.2", "36.16", "36.29", "15300.0", "553512.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000527.SZ"
+trade_time = "2007-11-20 11:30:00"
+values = ["33.75", "33.75", "33.75", "33.76", "100.0", "3375.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000527.SZ"
+trade_time = "2007-11-27 11:30:00"
+values = ["33.55", "33.55", "33.52", "33.57", "10600.0", "355330.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000527.SZ"
+trade_time = "2007-12-03 11:30:00"
+values = ["32.39", "32.39", "32.39", "32.44", "500.0", "16195.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000527.SZ"
+trade_time = "2007-12-12 11:30:00"
+values = ["34.6", "34.66", "34.6", "34.43", "8600.0", "297602.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000562.SZ"
+trade_time = "2007-01-17 11:30:00"
+values = ["17.03", "17.12", "17.03", "17.02", "29900.0", "511754.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000562.SZ"
+trade_time = "2007-01-22 11:30:00"
+values = ["16.54", "16.54", "16.52", "16.5", "22800.0", "376832.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000562.SZ"
+trade_time = "2007-01-31 11:30:00"
+values = ["16.61", "16.62", "16.61", "16.59", "33300.0", "553360.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000562.SZ"
+trade_time = "2007-02-02 11:30:00"
+values = ["17.4", "17.41", "17.4", "17.37", "69700.0", "1213085.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000562.SZ"
+trade_time = "2007-02-12 11:30:00"
+values = ["18.85", "18.85", "18.83", "19.22", "4000.0", "75368.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000562.SZ"
+trade_time = "2007-03-01 11:30:00"
+values = ["19.75", "19.75", "19.72", "19.78", "31900.0", "629298.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000562.SZ"
+trade_time = "2007-03-02 11:30:00"
+values = ["19.98", "20.0", "19.98", "20.02", "27300.0", "545910.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000562.SZ"
+trade_time = "2007-03-12 11:30:00"
+values = ["21.78", "21.8", "21.78", "21.69", "11100.0", "241862.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000562.SZ"
+trade_time = "2007-03-15 11:30:00"
+values = ["22.68", "22.72", "22.68", "22.6", "11400.0", "258827.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000562.SZ"
+trade_time = "2007-03-21 11:30:00"
+values = ["21.68", "21.8", "21.68", "21.63", "5600.0", "121996.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000562.SZ"
+trade_time = "2007-03-23 11:30:00"
+values = ["20.75", "20.78", "20.73", "20.71", "80100.0", "1662021.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000562.SZ"
+trade_time = "2007-03-29 11:30:00"
+values = ["21.81", "21.85", "21.81", "21.8", "33900.0", "740154.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000562.SZ"
+trade_time = "2007-04-03 11:30:00"
+values = ["23.75", "23.77", "23.71", "23.69", "47000.0", "1114911.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000562.SZ"
+trade_time = "2007-04-06 11:30:00"
+values = ["27.02", "27.05", "27.0", "27.24", "7400.0", "199898.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000562.SZ"
+trade_time = "2007-05-21 11:30:00"
+values = ["35.93", "35.96", "35.91", "35.97", "68400.0", "2458911.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000562.SZ"
+trade_time = "2007-09-04 11:30:00"
+values = ["42.71", "42.8", "42.71", "42.68", "18300.0", "782559.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000562.SZ"
+trade_time = "2007-09-17 11:30:00"
+values = ["40.5", "40.55", "40.5", "40.63", "7400.0", "299715.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000562.SZ"
+trade_time = "2007-09-20 11:30:00"
+values = ["39.98", "40.01", "39.98", "39.78", "13600.0", "543926.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000562.SZ"
+trade_time = "2007-09-25 11:30:00"
+values = ["39.59", "39.68", "39.57", "39.56", "39800.0", "1577805.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000562.SZ"
+trade_time = "2007-10-26 11:30:00"
+values = ["46.6", "46.61", "46.5", "46.64", "21800.0", "1015642.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000562.SZ"
+trade_time = "2007-11-12 11:30:00"
+values = ["37.93", "37.97", "37.93", "37.84", "17600.0", "668030.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000562.SZ"
+trade_time = "2007-11-21 11:30:00"
+values = ["40.9", "40.9", "40.88", "40.92", "11300.0", "462090.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000562.SZ"
+trade_time = "2007-11-28 11:30:00"
+values = ["34.22", "34.22", "34.21", "34.14", "4500.0", "153984.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000562.SZ"
+trade_time = "2007-12-04 11:30:00"
+values = ["35.4", "35.4", "35.38", "35.48", "18500.0", "654663.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000562.SZ"
+trade_time = "2007-12-05 11:30:00"
+values = ["35.34", "35.35", "35.34", "35.12", "8100.0", "286259.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2007
+code = "000562.SZ"
+trade_time = "2007-12-18 11:30:00"
+values = ["34.88", "34.88", "34.78", "34.75", "57000.0", "1983555.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000515.SZ"
+trade_time = "2006-02-08 11:30:00"
+values = ["4.38", "4.38", "4.38", "4.44", "6600.0", "28908.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000515.SZ"
+trade_time = "2006-08-09 11:30:00"
+values = ["5.18", "5.18", "5.18", "5.19", "2900.0", "15022.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000515.SZ"
+trade_time = "2006-08-17 11:30:00"
+values = ["5.79", "5.79", "5.78", "5.81", "20700.0", "119838.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000515.SZ"
+trade_time = "2006-08-18 11:30:00"
+values = ["5.72", "5.72", "5.71", "5.74", "23600.0", "134843.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000515.SZ"
+trade_time = "2006-09-28 11:30:00"
+values = ["7.33", "7.33", "7.33", "7.44", "6300.0", "46179.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000515.SZ"
+trade_time = "2006-11-02 11:30:00"
+values = ["7.29", "7.3", "7.28", "7.37", "3600.0", "26249.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000515.SZ"
+trade_time = "2006-11-09 11:30:00"
+values = ["7.18", "7.18", "7.18", "7.23", "28300.0", "203194.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000515.SZ"
+trade_time = "2006-12-22 11:30:00"
+values = ["7.03", "7.03", "7.03", "7.08", "10700.0", "75221.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000522.SZ"
+trade_time = "2006-05-10 11:30:00"
+values = ["3.37", "3.37", "3.36", "3.38", "28300.0", "95362.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000522.SZ"
+trade_time = "2006-05-18 11:30:00"
+values = ["3.81", "3.81", "3.81", "3.92", "3600.0", "13716.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000522.SZ"
+trade_time = "2006-05-19 11:30:00"
+values = ["3.9", "3.9", "3.89", "3.91", "33900.0", "132170.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000522.SZ"
+trade_time = "2006-05-29 11:30:00"
+values = ["3.92", "3.92", "3.92", "3.93", "35200.0", "137984.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000522.SZ"
+trade_time = "2006-06-08 11:30:00"
+values = ["3.74", "3.75", "3.74", "3.78", "14400.0", "53862.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000522.SZ"
+trade_time = "2006-06-19 11:30:00"
+values = ["4.04", "4.04", "4.04", "4.05", "14700.0", "59388.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000522.SZ"
+trade_time = "2006-06-29 11:30:00"
+values = ["4.36", "4.36", "4.36", "4.37", "33400.0", "145624.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000522.SZ"
+trade_time = "2006-07-03 11:30:00"
+values = ["4.3", "4.32", "4.3", "4.35", "25000.0", "107976.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000522.SZ"
+trade_time = "2006-07-04 11:30:00"
+values = ["4.29", "4.29", "4.29", "4.36", "3400.0", "14586.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000522.SZ"
+trade_time = "2006-07-14 11:30:00"
+values = ["3.99", "3.99", "3.99", "4.03", "10900.0", "43491.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000522.SZ"
+trade_time = "2006-09-07 11:30:00"
+values = ["3.66", "3.66", "3.66", "3.7", "5400.0", "19764.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000522.SZ"
+trade_time = "2006-10-10 11:30:00"
+values = ["3.71", "3.71", "3.71", "3.72", "1200.0", "4452.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000522.SZ"
+trade_time = "2006-11-29 11:30:00"
+values = ["3.86", "3.86", "3.85", "3.87", "10600.0", "40911.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000522.SZ"
+trade_time = "2006-12-20 11:30:00"
+values = ["3.84", "3.84", "3.84", "3.83", "84900.0", "326016.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000527.SZ"
+trade_time = "2006-02-27 11:30:00"
+values = ["6.61", "6.61", "6.6", "6.63", "54200.0", "358243.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000527.SZ"
+trade_time = "2006-04-24 11:30:00"
+values = ["7.5", "7.5", "7.49", "7.6", "7400.0", "55485.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000527.SZ"
+trade_time = "2006-05-16 11:30:00"
+values = ["8.34", "8.34", "8.33", "8.41", "3200.0", "26683.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000527.SZ"
+trade_time = "2006-05-19 11:30:00"
+values = ["9.13", "9.13", "9.13", "9.12", "6100.0", "55693.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000527.SZ"
+trade_time = "2006-11-17 11:30:00"
+values = ["11.8", "11.82", "11.8", "11.85", "24600.0", "290482.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000527.SZ"
+trade_time = "2006-11-28 11:30:00"
+values = ["12.29", "12.29", "12.28", "12.36", "15100.0", "185430.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000549.SZ"
+trade_time = "2006-02-28 11:30:00"
+values = ["3.39", "3.39", "3.39", "3.4", "55800.0", "189162.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000549.SZ"
+trade_time = "2006-03-20 11:30:00"
+values = ["3.3", "3.3", "3.3", "3.31", "20200.0", "66660.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000549.SZ"
+trade_time = "2006-04-07 11:30:00"
+values = ["3.1", "3.1", "3.1", "3.09", "9200.0", "28520.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000549.SZ"
+trade_time = "2006-06-29 11:30:00"
+values = ["5.22", "5.22", "5.22", "5.26", "13600.0", "70992.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000549.SZ"
+trade_time = "2006-08-10 11:30:00"
+values = ["4.64", "4.64", "4.63", "4.67", "5700.0", "26393.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000549.SZ"
+trade_time = "2006-09-20 11:30:00"
+values = ["5.5", "5.5", "5.5", "5.52", "23100.0", "127050.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000549.SZ"
+trade_time = "2006-09-27 11:30:00"
+values = ["5.39", "5.4", "5.39", "5.42", "28500.0", "153763.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000549.SZ"
+trade_time = "2006-09-28 11:30:00"
+values = ["5.37", "5.38", "5.37", "5.44", "8200.0", "44041.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000549.SZ"
+trade_time = "2006-11-06 11:30:00"
+values = ["6.21", "6.21", "6.21", "6.27", "5000.0", "31050.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000549.SZ"
+trade_time = "2006-12-08 11:30:00"
+values = ["7.75", "7.75", "7.75", "7.76", "42900.0", "332475.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000562.SZ"
+trade_time = "2006-03-16 11:30:00"
+values = ["4.16", "4.17", "4.16", "4.18", "21000.0", "87484.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000562.SZ"
+trade_time = "2006-06-23 11:30:00"
+values = ["8.36", "8.36", "8.36", "8.37", "24100.0", "201476.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000562.SZ"
+trade_time = "2006-06-27 11:30:00"
+values = ["8.22", "8.25", "8.22", "8.26", "26900.0", "221772.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000562.SZ"
+trade_time = "2006-07-20 11:30:00"
+values = ["7.9", "7.9", "7.89", "7.92", "36100.0", "285159.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000562.SZ"
+trade_time = "2006-08-01 11:30:00"
+values = ["6.92", "6.94", "6.92", "6.96", "4300.0", "29784.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000562.SZ"
+trade_time = "2006-08-11 11:30:00"
+values = ["7.02", "7.02", "7.02", "7.0", "2000.0", "14040.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000562.SZ"
+trade_time = "2006-08-29 11:30:00"
+values = ["8.02", "8.02", "8.02", "8.04", "38700.0", "310374.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000562.SZ"
+trade_time = "2006-08-30 11:30:00"
+values = ["7.94", "7.94", "7.93", "7.95", "24300.0", "192715.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000562.SZ"
+trade_time = "2006-09-11 11:30:00"
+values = ["7.7", "7.7", "7.7", "7.72", "25900.0", "199430.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000562.SZ"
+trade_time = "2006-09-20 11:30:00"
+values = ["8.14", "8.14", "8.12", "8.18", "23100.0", "187610.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000562.SZ"
+trade_time = "2006-09-21 11:30:00"
+values = ["8.1", "8.11", "8.1", "8.12", "66800.0", "541576.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000562.SZ"
+trade_time = "2006-10-23 11:30:00"
+values = ["7.5", "7.51", "7.5", "7.53", "19300.0", "144765.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000562.SZ"
+trade_time = "2006-11-23 11:30:00"
+values = ["8.3", "8.3", "8.3", "8.31", "48000.0", "398400.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000562.SZ"
+trade_time = "2006-12-01 11:30:00"
+values = ["9.39", "9.4", "9.39", "9.41", "53900.0", "506408.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000562.SZ"
+trade_time = "2006-12-14 11:30:00"
+values = ["10.14", "10.15", "10.14", "10.17", "25700.0", "260670.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000562.SZ"
+trade_time = "2006-12-19 11:30:00"
+values = ["11.92", "11.92", "11.9", "11.94", "48200.0", "574342.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000562.SZ"
+trade_time = "2006-12-28 11:30:00"
+values = ["11.61", "11.61", "11.61", "11.67", "10500.0", "121905.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "000569.SZ"
+trade_time = "2006-09-14 11:30:00"
+values = ["3.7", "3.7", "3.7", "3.71", "26000.0", "96200.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "601607.SH"
+trade_time = "2006-04-28 10:31:00"
+values = ["3.88", "3.81", "3.81", "3.81", "38000.0", "145810.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "601607.SH"
+trade_time = "2006-08-29 09:31:00"
+values = ["5.68", "5.72", "5.72", "5.72", "15700.0", "89649.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "601607.SH"
+trade_time = "2006-09-19 09:31:00"
+values = ["5.53", "5.54", "5.54", "5.54", "23900.0", "132405.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2006
+code = "601607.SH"
+trade_time = "2006-11-14 09:31:00"
+values = ["6.23", "6.21", "6.21", "6.21", "300.0", "1867.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2005
+code = "000406.SZ"
+trade_time = "2005-04-12 11:30:00"
+values = ["5.38", "5.38", "5.37", "5.41", "20400.0", "109748.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2005
+code = "000406.SZ"
+trade_time = "2005-08-02 11:30:00"
+values = ["4.85", "4.85", "4.84", "4.86", "35200.0", "170603.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2005
+code = "000406.SZ"
+trade_time = "2005-08-11 11:30:00"
+values = ["5.17", "5.17", "5.17", "5.23", "4400.0", "22748.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2005
+code = "000406.SZ"
+trade_time = "2005-09-07 11:30:00"
+values = ["5.46", "5.46", "5.46", "5.51", "3600.0", "19656.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2005
+code = "000406.SZ"
+trade_time = "2005-10-31 11:30:00"
+values = ["6.74", "6.75", "6.73", "6.76", "24200.0", "163028.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2005
+code = "000406.SZ"
+trade_time = "2005-11-03 11:30:00"
+values = ["6.82", "6.83", "6.82", "6.84", "35800.0", "244356.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2005
+code = "000406.SZ"
+trade_time = "2005-12-23 11:30:00"
+values = ["6.85", "6.85", "6.84", "6.86", "59800.0", "409627.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2005
+code = "000515.SZ"
+trade_time = "2005-03-03 11:30:00"
+values = ["5.65", "5.65", "5.65", "5.72", "7400.0", "41810.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2005
+code = "000515.SZ"
+trade_time = "2005-03-30 11:30:00"
+values = ["4.36", "4.36", "4.36", "4.4", "1100.0", "4796.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2005
+code = "000515.SZ"
+trade_time = "2005-04-11 11:30:00"
+values = ["5.53", "5.53", "5.53", "5.54", "9500.0", "52535.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2005
+code = "000515.SZ"
+trade_time = "2005-07-05 11:30:00"
+values = ["2.78", "2.78", "2.78", "2.79", "5800.0", "16124.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2005
+code = "000515.SZ"
+trade_time = "2005-08-22 11:30:00"
+values = ["3.39", "3.39", "3.39", "3.38", "6600.0", "22374.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2005
+code = "000515.SZ"
+trade_time = "2005-09-15 11:30:00"
+values = ["4.17", "4.17", "4.17", "4.18", "21700.0", "90489.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2005
+code = "000522.SZ"
+trade_time = "2005-04-15 11:30:00"
+values = ["4.55", "4.56", "4.55", "4.54", "13400.0", "61015.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2005
+code = "000522.SZ"
+trade_time = "2005-08-26 11:30:00"
+values = ["4.31", "4.31", "4.29", "4.32", "20100.0", "86585.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2005
+code = "000522.SZ"
+trade_time = "2005-10-25 11:30:00"
+values = ["4.81", "4.81", "4.81", "4.84", "3600.0", "17316.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2005
+code = "000527.SZ"
+trade_time = "2005-03-02 11:30:00"
+values = ["7.57", "7.57", "7.57", "7.56", "5500.0", "41635.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2005
+code = "000527.SZ"
+trade_time = "2005-07-27 11:30:00"
+values = ["4.99", "4.99", "4.98", "5.02", "6500.0", "32381.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2005
+code = "000549.SZ"
+trade_time = "2005-01-12 11:30:00"
+values = ["3.59", "3.59", "3.58", "3.6", "23600.0", "84563.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2005
+code = "000549.SZ"
+trade_time = "2005-03-02 11:30:00"
+values = ["3.56", "3.56", "3.56", "3.58", "10200.0", "36312.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2005
+code = "000549.SZ"
+trade_time = "2005-03-17 11:30:00"
+values = ["3.2", "3.2", "3.2", "3.21", "24200.0", "77440.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2005
+code = "000549.SZ"
+trade_time = "2005-04-08 11:30:00"
+values = ["2.98", "2.98", "2.98", "3.0", "10000.0", "29800.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2005
+code = "000549.SZ"
+trade_time = "2005-08-01 11:30:00"
+values = ["3.26", "3.27", "3.26", "3.28", "20300.0", "66224.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2005
+code = "000549.SZ"
+trade_time = "2005-08-12 11:30:00"
+values = ["3.72", "3.72", "3.72", "3.74", "27700.0", "103044.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2005
+code = "000549.SZ"
+trade_time = "2005-09-16 11:30:00"
+values = ["3.77", "3.77", "3.77", "3.78", "46400.0", "174928.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2005
+code = "000549.SZ"
+trade_time = "2005-11-24 11:30:00"
+values = ["3.09", "3.09", "3.09", "3.12", "7900.0", "24411.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2005
+code = "000562.SZ"
+trade_time = "2005-07-06 11:30:00"
+values = ["3.82", "3.82", "3.82", "3.86", "7000.0", "26740.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2005
+code = "000562.SZ"
+trade_time = "2005-08-17 11:30:00"
+values = ["4.44", "4.44", "4.44", "4.43", "8800.0", "39072.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2005
+code = "000562.SZ"
+trade_time = "2005-10-19 11:30:00"
+values = ["4.1", "4.1", "4.1", "4.17", "900.0", "3690.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2005
+code = "000562.SZ"
+trade_time = "2005-10-21 11:30:00"
+values = ["4.52", "4.52", "4.52", "4.55", "26500.0", "119780.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2005
+code = "000562.SZ"
+trade_time = "2005-10-28 11:30:00"
+values = ["3.72", "3.72", "3.72", "3.71", "60500.0", "225060.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2005
+code = "000562.SZ"
+trade_time = "2005-11-18 11:30:00"
+values = ["3.82", "3.83", "3.82", "3.85", "20000.0", "76470.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2005
+code = "601607.SH"
+trade_time = "2005-01-06 09:31:00"
+values = ["4.97", "4.96", "4.96", "4.96", "2500.0", "12418.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2005
+code = "601607.SH"
+trade_time = "2005-01-28 09:31:00"
+values = ["4.7", "4.79", "4.79", "4.79", "71100.0", "340072.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2005
+code = "601607.SH"
+trade_time = "2005-03-10 09:31:00"
+values = ["4.93", "4.92", "4.92", "4.92", "22200.0", "109394.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2005
+code = "601607.SH"
+trade_time = "2005-03-11 10:36:00"
+values = ["4.79", "4.73", "4.73", "4.73", "2000.0", "9467.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2005
+code = "601607.SH"
+trade_time = "2005-03-17 09:31:00"
+values = ["4.58", "4.56", "4.56", "4.56", "15000.0", "68432.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2005
+code = "601607.SH"
+trade_time = "2005-04-13 09:31:00"
+values = ["4.35", "4.37", "4.37", "4.37", "6800.0", "29715.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2005
+code = "601607.SH"
+trade_time = "2005-04-26 09:31:00"
+values = ["3.76", "3.7", "3.7", "3.7", "40200.0", "149230.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2005
+code = "601607.SH"
+trade_time = "2005-05-13 09:31:00"
+values = ["3.75", "3.72", "3.72", "3.72", "12000.0", "44646.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2005
+code = "601607.SH"
+trade_time = "2005-05-24 09:34:00"
+values = ["3.8", "3.82", "3.82", "3.82", "40000.0", "152604.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2005
+code = "601607.SH"
+trade_time = "2005-09-13 09:31:00"
+values = ["3.88", "3.87", "3.87", "3.87", "2000.0", "7750.0"]
+reason = "Preserve exact source OHLC envelope anomaly"
+
+[[tasks.minute_history.source_ohlc_exceptions]]
+year = 2005
+code = "601607.SH"
+trade_time = "2005-12-29 09:32:00"
+values = ["3.93", "3.94", "3.94", "3.94", "3000.0", "11814.0"]
+reason = "Preserve exact source OHLC envelope anomaly"

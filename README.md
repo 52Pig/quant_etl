@@ -141,6 +141,16 @@ requirements.txt
 
 ## 7. 常见问题
 
+## 分钟历史任务（issue #3）
+
+入口为 `python -m modules minute-history`。配置集中于唯一的 `config/quant_etl.toml`，共享token与服务地址仅保存在本地配置；仓库中的example不含凭据。
+从零部署、输入输出、字段schema、验收门槛和2025→2000逐年倒序步骤见[运行手册](docs/tasks/data_source/minute_history/runbook.md)、[数据契约](docs/tasks/data_source/minute_history/data-contracts.md)和[#3执行计划](docs/tasks/data_source/minute_history/plans/issue-3-build-minute-history.md)。
+年度入口已实现：先用 `prepare-factors`生成最新adj映射，再对每年运行 `build --year YEAR --supervise`，通过`validate-year`并确认该年`acceptance.json`为`full_year_source_pass`后再进入更早一年。行情进度看`report_dir/YEAR/progress.json`，指标请求进度看`metadata_progress.json`，进程身份看`execution.json`；测试和样例通过不代表全历史完成。
+
+按用户指定的两步复权流程：`prepare-factors`生成代码→最新adj映射，解析时以`daily_adj/latest_adj`乘价格，offset固定0；不依赖公司行为。输出保持旧`i/d/code/name`结构、11列分钟顺序和`hs_quant_base_YYYYMMDD.json`文件名（内容为JSONL）。市值、流通市值、换手率等缺口与日线供应商差异分别记录，不修改源量额凑齐。2025之后的年份运行状态以年度报告为准。
+
+### 常见问题对照
+
 | 现象 | 排查方向 |
 | --- | --- |
 | editable 安装报缺少 setup.py | 先在虚拟环境升级 pip，再安装 requirements |
