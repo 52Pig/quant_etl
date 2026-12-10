@@ -6,6 +6,8 @@
 
 ### Added
 
+- Refs #3: add a bounded Hermes TDX backfill for 2026 inference files with previous-session turnover inputs and daily publication reports.
+
 - Refs #3: add an offline inference-history migration that maps accepted historical minute files to the current daily inference schema.
 
 - Refs #3: handle overlapping historical name announcements in point-in-time builds and record unresolved name conflicts.
