@@ -1,4 +1,20 @@
-# Issue #3：2025执行速度与延后特征说明
+# Issue #3：2025执行速度与特征策略变更记录
+
+本文件保留各轮执行的时间点证据和取舍，不是当前运行规范。当前策略以2026-12-02之后实现及[数据契约](../data-contracts.md)、[运行手册](../runbook.md)为准：`daily`与`daily_basic`按交易日批量获取，日市值/流通市值、换手率等关键值使用Tushare；可选扩展特征按配置决定。以下2026-12-01的“全部cache-only/offline”、daily字段延后和进程快照只记录当时状态，不能作为现在的执行指令或当前进度。
+
+## 2026-12-02：核心每日指标改为Tushare按日批量
+
+用户要求每日指标只使用Tushare并避免逐股票请求。根据dataMCP `describe_apis`，daily/daily_basic支持trade_date全市场查询，单次最多6000条；参数schema没有limit/offset。当前实现按接口说明每个交易日单次请求，按代码与日期在内存匹配；成功原始响应落入既有Tushare依赖缓存。错身份、错日期或重复证券直接失败；触及6000上限则整批标记possible_truncation，不采用可能截断的部分数据。请求失败仍记录为缺口，不以其他供应商补值。
+
+`skip_tushare_enrichment=true`现在只延后namechange、行业/板块、资金流、融资融券、大宗和涨跌停等可选增强；daily/daily_basic仍批量读取，因此量比、turnover_rate、turnover_rate_f、float_share等字段可进入输出。日终量比/换手率只可用于收盘后特征，不可复制为当日盘中已知值。分钟换手率按Tushare当日float_share和源分钟量计算。
+
+按接口说明的参数、字段和单次上限实现并由模拟响应测试验证。MCP `call_api`返回40101/DataAPI token expired；使用项目本地Tushare SDK凭据、仅传文档参数`trade_date=20250102`的单日`daily_basic`请求也超时，未取得真实数据。此前使用非文档limit/offset的探测结果不用于性能判断。本地稀疏缓存不是完整性证明。正式执行仍需核验每个交易日每接口的返回数量、失败/缺失代码、实际限速与总耗时。2000年覆盖及可用字段起始日期仍需逐接口实测。
+
+## 2026-12-02：10证券样例取得Tushare每日指标
+
+按trade_date发出一次Tushare daily和两次精简daily_basic字段组查询；每次全市场响应均包含5,369行。核心组包括普通/自由流通换手率、量比、流通股本；必要市场组包括PE TTM、总市值、流通市值。更宽的14字段请求超过样例请求上限，因此把关键字段拆组，不用过宽请求导致全组丢失。
+
+校验器从manifest依赖缓存读取批量响应并按代码核对输出，不再执行逐股补查。十只分钟成交量均为100股整数倍，Tushare日量舍入到100股后逐只与源总量相同；每根分钟金额均可由float32表示，20项源/日量额差异均落在预先计算的源表示量化界限内。验收将它们列入`source_precision_differences`，总体`automatic_sample_pass`，但`supplier_parity_verified=false`，仍保留差值和上下界，不更改源值。该特征仅由十只样本观察，金额float32网格未获上游规格认证；不表示原始高精度分钟事实已恢复或全市场/全历史供应商一致。
 
 关联：[Issue #3](https://github.com/52Pig/quant_etl/issues/3)。本文件解释本轮为什么不新增下载部分字段；不是全年完成声明，也不表示这些数据没有研究价值。
 

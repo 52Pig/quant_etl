@@ -4,9 +4,9 @@
 
 ### minute_history 当前实现边界
 
-每日输出与原始归档分离：sample只调用当日数值白名单moneyflow/margin_detail/stk_limit及block_trade汇总，价格读取历史adj及prepare-factors生成的最新映射。i.features不承载历史事件/财报/席位列表或缓存索引。完整Tushare归档为后续独立模块，优先在原位复用已验证的dataset数据。
+每日输出与原始归档分离：行情OHLCV读取只读分钟ZIP，复权读取本地历史adj和prepare-factors生成的最新映射；Tushare是daily/daily_basic日线与每日估值、量比、换手率、股本等字段的唯一供应商。daily/daily_basic按交易日一次批量读取并按代码匹配，不逐股票日查询，也不添加接口未声明的limit/offset分页。其余可选增强接口可延后。i.features不承载历史事件/财报/席位列表或缓存索引。完整Tushare归档仍为独立任务。
 
-用户指定两步流程后：先生成最新adj映射，再用daily_adj/latest_adj乘价格；日级weight保存比值、offset=0。已移除公司行为价格路径。年度build已实现批量分页依赖、源记录逐日算术核验、文件读回哈希和原子发布。旧现金平移截图结论不适用于此口径；首次全年实际状态以报告为准。
+用户指定两步流程后：先生成最新adj映射，再用daily_adj/latest_adj乘价格；日级weight保存比值、offset=0。已移除公司行为价格路径。年度build按Tushare接口说明按trade_date单次批量获取daily/daily_basic依赖，并执行源记录逐日算术核验、文件读回哈希和原子发布。旧现金平移截图结论不适用于此口径；首次全年实际状态以报告为准。
 
 新增 `src/modules/data_source/minute_history/pipeline.py`，共享CLI仅注册该模块，配置仍为唯一TOML，不复制因子任务实现。
 
@@ -18,9 +18,15 @@ flowchart LR
     Z[只读年度ZIP] --> S[sample: 逐证券流式读取]
     A[历史因子与固定锚点] --> L[prepare-factors: 最新adj映射和来源清单]
     L --> S
-    C --> Y[AnnualMetadata: 日历与按股全年日指标/历史名称和行业]
-    Y --> YC[dataset独立依赖压缩缓存]
-    YC --> BLD[build_year: ZIP按股票和日期流式读取]
+    C --> Y[AnnualMetadata: Tushare交易日历]
+    Y --> BM[按交易日单次批量取daily/daily_basic]
+    C --> PIT[同日BaoStock名称/行业快照，仅作历史缺项回退]
+    PIT --> MI
+    BM --> MI[按代码/日期索引并审计覆盖]
+    BM --> YC[dataset独立压缩原始响应缓存]
+    C --> EN[可选Tushare增强接口/跳过策略]
+    EN --> YC
+    MI --> BLD[build_year: ZIP按股票和日期流式读取]
     L --> BLD
     Z --> BLD
     BLD --> AV[verify_annual_day: 对序列化输出独立算术复核]
@@ -42,11 +48,13 @@ flowchart LR
 调用：`modules.cli.main → minute_history.main → Job(TOML) → inventory / features / sample / validate_sample`。
 prepare_factors生成最新adj映射及哈希来源清单；sample调用read_days、factor_series、daily_metadata、legacy_record与legacy_transform_record；validate_sample独立读取源CSV、历史因子和映射验算比值与回放，不请求公司行为。
 API请求统一 api_request，稳定请求键缓存、超时/有界退避、秘密不进入缓存键。
-年度调用：main(--supervise)→子进程build_year→AnnualMetadata.prepare(日历)→按股ensure_code/fetch(全年依赖)→daily_metadata/legacy_record→verify_annual_day→validate_year→原子发布；到达接口上限按实际日期二分，不使用通用limit/offset。supervisor有归属记录和硬超时终止树。依赖只存原始API缓存，内存只索引当前一只股票，年度只写一份staging行情。供应商差异按block或report_source_preserved处理；缺非核心元数据保留股票并标未知，源量价转换错误阻止发布。
+Tushare 调用由 `api_request` 先读取原始响应缓存。需要访问网络时，首发和重试经同一报告目录中的 SQLite 限速状态取得发送时机，再向供应商发送请求。
+
+年度调用：main(--supervise)→归属子进程build_year→AnnualMetadata.prepare(日历+按交易日单次批量取daily/daily_basic)→按代码/交易日匹配→daily_metadata→名称/行业回退（有效期Tushare记录→同日BaoStock快照→显式标记的当前快照）→legacy_record→verify_annual_day→validate_year→原子发布。BaoStock快照必须日期精确匹配，源更新日不得晚于快照日，快照哈希记录为数据依赖；它只提供其行业分类，不伪装为申万多级板块。成功Tushare原始响应按交易日缓存；批量结果代码/日期错配或重复会失败，触及6000行上限则整批作不可认证缺失，不使用可能截断的部分响应；服务失败按配置记缺口。可选增强接口受cache_only_apis/skip_tushare_enrichment控制。supervisor有归属记录和硬超时终止树；内存索引受总行数和RSS预算约束，年度只写一份staging行情。每10只证券把已完成JSONL偏移和输入签名原子写入`build-checkpoint.json`；失败重启校验ZIP、程序、配置、因子、元数据响应及证券顺序后，从最近提交点续跑，未提交尾部截断。正式年份拒绝覆盖。供应商差异按block或report_source_preserved处理；缺非核心元数据保留股票并标未知，源量价转换错误阻止发布。`run`按end_year至start_year倒序逐年调用build_year，build_year要求较新年度已有full_year_source_pass验收，不并行跨年。
 
 本项目是可扩展的本地量化数据处理工具集。按 `src/modules/<业务领域>/<任务>/` 划分任务，每个小任务有一个主处理脚本。统一入口负责分发，任务负责业务规则；配置、测试、数据产物各自独立。
 
-当前只有 `data_source/adjustment_factor`。不引入尚无实际需求的调度服务、数据库、消息队列或通用 ETL 框架。业务处理使用标准库及低版本 Python 的 TOML 解析兼容库，安装信息与将来的运行依赖以 `pyproject.toml` 为准。
+当前包含 `data_source/adjustment_factor` 和 `data_source/minute_history`。不引入尚无实际需求的调度服务、数据库、消息队列或通用 ETL 框架。业务处理使用标准库及低版本 Python 的 TOML 解析兼容库，安装信息与将来的运行依赖以 `pyproject.toml` 为准。
 
 ## 2. 模块划分
 

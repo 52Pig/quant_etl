@@ -1,125 +1,85 @@
-# issue #3：历史前复权分钟数据执行计划
+# Issue #3：历史分钟数据倒序构建计划
 
 关联：[issue #3](https://github.com/52Pig/quant_etl/issues/3)
 
-状态：年度批量依赖、流式解析、源算术/读回验收和硬超时监督已实现，41项测试通过；2025首次全年执行正在运行，未宣称完成。独立分支：`codex/issue-3-minute-history`。
+分支：`codex/issue-3-minute-history`。实现入口：`src/modules/data_source/minute_history/pipeline.py`。本计划列出执行步骤、前置条件、产物与验收门槛；字段级格式以同目录的[data-contracts.md](../data-contracts.md)为规范，运行参数以唯一本地TOML为准。
 
-已交付样本7证券日/1,680分钟，价格正反转换及原始量额逐条核对通过；与供应商日线13项量额差异未验收。2025年299只证券缺同代码固定锚点，必须解决或显式审阅，不能宣告全年完整。20组特征探测18组返回样本，尚不代表全历史覆盖。当前稳定命令及限制见 [运行手册](../runbook.md)，数据格式见 [契约](../data-contracts.md)。
+## 目标与边界
 
-本计划是任务执行顺序和验收门槛的权威记录；issue 用于范围、讨论和进度。遵循 [项目架构](../../../../architecture/overview.md) 与 [开发规则](../../../../../AGENTS.md)。
+从原始年度分钟ZIP及本地历史复权因子构建量化训练行情。年度按2025、2024、……、2000的顺序逐年执行，每年必须先独立发布并通过验收，才开始更早一年。样例人工检查已完成；用户明确要求不因年度循环而在2025完成后停止。
 
-## 数据范围和最终口径
+每个交易日输出一个`hs_quant_base_YYYYMMDD.json`文件，内容是原有JSONL格式：每行`{六位代码: {"i": ..., "d": [...], "code": "代码.市场", "name": ...}}`。`d`保持原11列，不重复保存原始OHLC；每日市值、换手率、PE(TTM)、量比和股本等字段按数据契约记录。完整Tushare原始归档、公告/财报历史以及不适合每日重复存放的数据不属于本任务。
 
-### 当前优先口径修正（替代下文旧纯比例方案）
+## 输入与路径
 
-用户最新明确采用原两步因子流程：先prepare-factors保存股票最新adj映射（截面缺代码回退同代码历史末条、保留日期/来源），再以当日adj/latest_adj乘价格；offset=0，不请求公司行为。替代之前现金平移方案，因此不再宣称匹配旧截图；独立公式/回放与迁移差异报告必须重做。原始OHLC不重复存，量额不复权。
-输出恢复旧{code:{i,d,code,name}}及11列分钟顺序，结果仅一个JSONL，审计报告另放report_dir。
-目前000001.SZ/20250102截图价格等已匹配；不支持的配股/缩股或异常因子日期阻止处理，不能为扩展样本跳过交叉核验。
+实际路径不写死在代码中，均来自`config/quant_etl.toml`：
 
-## 输入与输出
-- 历史因子：`D:\BaiduNetdiskDownload\复权\历史全量复权因子`。
-- 固定锚点：`D:\BaiduNetdiskDownload\复权\复权因子\2026\2026-11\2026-11-30\2026-11-30.csv`（同时保留对应 ZIP 的可追溯信息）。
-- 原始行情：`D:\BaiduNetdiskDownload\2000.zip` 至 `2025.zip`。
-- 输出根目录：`D:\tool\dataset\source_data\quant_data`；每年一个目录，数据扩展名必须为 `.jsonl`。
-- 参考实现：`D:\tool\pycharm_workspace\Hephaestus-Forge\incubate\data_source`，只作为需求和格式参考；不得假定旧复权、单位、缺失值和衍生特征逻辑正确。
-- 已只读抽查 2000/2019/2025 ZIP，字段为 trade_time,open,high,low,close,vol,amount；分别有 967/3771/5748 个非目录成员。原始量存在 15044.999999999998 等浮点文本，不能盲目截断或当作理想整数。
-- 正式批次前盘点全部 26 个归档的覆盖、股票/其他品种、编码、未压缩体积、原始价格是否未复权以及输出容量预算。
+| 配置键 | 当前用途 |
+| --- | --- |
+| `tasks.minute_history.paths.source_root` | 年份原始分钟ZIP的父目录，文件名为`YEAR.zip` |
+| `tasks.minute_history.paths.factor_dir` | 历史每日复权因子文件目录 |
+| `tasks.minute_history.paths.anchor_file` | 统一最新因子锚点CSV |
+| `tasks.minute_history.paths.latest_factor_file` | `prepare-factors`生成的代码→最新因子映射 |
+| `tasks.minute_history.paths.output_root` | 年度行情输出根目录 |
+| `tasks.minute_history.paths.report_dir` | 年度进度、清单、缺口、差异与验收报告 |
+| `tasks.minute_history.paths.annual_cache_dir` | 必要的Tushare年度响应缓存，与行情目录分离 |
+| `tasks.minute_history.exclusions` | 逐代码配置有证据的排除项与原因；当前000022.SZ/000043.SZ为债券，600849.SH按用户要求排除，601313.SH按用户确认标记源数据异常 |
+| `start_year`, `end_year`, `anchor_date` | 年份闭区间和统一复权锚点；当前2000、2025、20261130 |
 
+ZIP和因子输入只读。程序不解压为长期中间行情，不在输出目录写入adj依赖，不在每日`i`重复存储历史响应。年度失败只可清理本次PID命名且确认归属的staging，不能删除已有年份或依赖缓存。
 
-- 输出仅保存复权 OHLC、证券交易日级实际比例 R=A(日)/A(20261130)、原始成交量和原始成交额；不重复保存原始 OHLC。
-- 原价回放为 adjusted/R，声明十进制计算/输出精度及反算容差，精确原值以源 ZIP 为准。不可提前把价格舍入为两位小数。
-- 成交量/额不使用价格比例调整；可选统一股数口径成交量仅根据可靠股数变动事件，不能用综合价格因子倒数。原始 VWAP=原始额/原始量（单位统一、零量为null）；换手率用同日历史股本。复权价格乘原始量不是真实成交额。
-- 时间点特征标明 available_at；无权限/无历史/接口失败须区分。目标是盘点并获取全部适用可得特征，不承诺供应商不具备的数据。
+## 当前已实现的流程
 
+1. `inventory`检查年份归档、证券成员、哈希、因子文件和锚点覆盖。
+2. `prepare-factors`读取锚点快照，生成最新因子映射与来源manifest；快照缺代码时只可使用同证券、锚点日期以前的最后一条历史因子，并记录实际日期和来源。
+3. `sample`用配置清单的10只证券及2025-01-02生成可检查样例；`validate`独立从源CSV、历史因子、锚点和Tushare缓存复核，不以主解析器自身结果证明正确。
+4. 年度`build`先检查样例验收、年度顺序、目标目录、空间、源证券因子覆盖和请求限制；必要日级`daily`/`daily_basic`按交易日批量请求后按代码关联。可选Tushare特征受TOML控制，缺失记状态/报告，不删除源行情证券，不用0或近似源补值。
+5. 逐证券读取年度ZIP至EOF；按`daily_adj/latest_adj`计算复权weight，OHLC价格乘weight、offset为0；成交量和成交额不复权，按契约转换为手和万元。每条记录序列化前复算价格、回放、量额、字段精度和11列结构。
+6. 临时结果只写`output_root/.YEAR.staging-PID`。完成覆盖、行数、文件哈希、顺序、输入/依赖哈希和独立验收后原子发布到`output_root/YEAR`。
+7. `validate-year`检查已发布年度的manifest、产物哈希与结构；它不替代年度报告记录的源算术验证。
 
-## 分阶段执行：以下接口与产物为待实现规格
+## 倒序执行步骤
 
-### 0. 建立任务基线
-- [ ] 确认工作区干净，基于已合并的 origin/main 建立/继续 codex/issue-3-minute-history；不在 main 修改代码。
-- [ ] 创建 docs/tasks/data_source/minute_history/plans/issue-3-build-minute-history.md、data-contracts.md、runbook.md，以及 docs/changes/issue-3.md；更新 CHANGELOG、文档索引与架构数据流/调用图。
-- [ ] 复核参考解析器每个公式及单位，只记录可复用需求，不直接复制排除代码、OHLC 修正、缺失填零或财务关联逻辑。
-- 交付：设计计划、字段 schema、参数表、测试方案；后续修改随提交同步维护记录。
+执行前置条件：当前工作分支不是`main`；本地正式配置凭据可用且不回显；`prepare-factors`成功；当前样例代码/配置一致并通过验证；样例人工验收及特征范围确认已记录；先运行全范围`budget`。若总预算未通过，只可逐年运行且每一年的构建空间检查必须通过、保留`execution.min_free_bytes`。当前待运行年度的ZIP成员必须全部有复权锚点/历史日因子，除有原因的显式排除外。inventory可以列出更早年度缺口；允许先运行因子完整的较新年度，但到第一个有缺口的年份必须暂停，不能跨年跳过。
 
-### 1. 配置与磁盘预检（不生成行情副本）
-- [ ] 在唯一 config/quant_etl.toml 的 tasks.minute_history 下配置：ZIP 根目录/年份范围与 descending 顺序、历史因子目录、最新因子文件与固定锚点日期、输出根目录、依赖缓存目录、报告目录、源编码、字段单位、精度策略、样本清单/种子、允许品种和排除依据、资源与错误策略。
-- [ ] 资源参数必须包含最大并发、内存/块大小、最大打开文件数、最小剩余空间、单请求超时、限流/重试/退避上限和任务时限；不能把凭据作为命令行参数打印。Tushare token 和服务地址只读本地配置，example 脱敏。
-- [ ] 依赖缓存目录与正式行情目录分离，存一次必要的供应商响应；不建第二份全量分钟数据。年度校验报告直接作为交付元数据，不复制行情对照集。
-- [ ] 用实际序列化样本估计每分钟/证券日 JSONL 大小，外推各年及26年总量；预算包含未完成年度临时输出、依赖缓存和安全余量。空间不足阻止启动，不以当前 ZIP 压缩大小代替输出预算。
-- 交付：run_plan.json（非秘密生效参数、预计时间/体积、顺序）、disk_budget.json；只有预算通过才进入构建。
+从项目根目录开始。每条命令检查真实退出码，失败时不得继续下一个步骤：
 
-### 2. 全量输入与证券覆盖盘点
-- [ ] 逐年读取 ZIP 中央目录，不解压到磁盘；记录归档 SHA-256、成员/代码数、未压缩体积、目录/重复成员、编码与schema；处理时完整读成员并验证CRC。文件名仅用于定位，不擅自猜代码。
-- [ ] 固定输入集合并生成 inventory.json：原始证券代码、有效交易日期范围、成员映射、因子文件可用性、锚点可用性；必要时流式扫描一次，避免再做大量重复预扫描。
-- [ ] 核实原始价格为未复权价。对2025正常日与除权日前后，聚合分钟 OHLC 对照供应商未复权日线；若源本身已复权或单位不一致，先停止并确定转换，不能再乘一次因子。
-- [ ] 统一规范化代码（含交易所），核查历史代码、改名、退市、B股/债券/基金等混入；建立 included/excluded/unresolved 列表及证据。旧脚本排除项不直接继承。
-- [ ] 按证券/日期核对历史因子与固定20261130锚点。锚点文件内部日期唯一、因子正且有限、证券无冲突，来源体系与历史因子一致。
-- [ ] 缺少锚点的历史证券列入 anchor_gaps.csv；可尝试可追溯历史接口或同口径已归档数据补齐。退市后因子的延续必须有明确来源/规则，不能暗用最后值替代。无法解决时保留阻塞状态，不宣布该年全量完成。
-- [ ] missing_factor_dates.csv 列出缺因子日；只在证据与显式策略支持下使用前值，绝不从未来取值、默认为1或静默丢弃记录。
-- 通过条件：输入可读、原价/单位已确认、证券与锚点缺口都有解决结果或阻塞清单。
+```powershell
+.\.venv\Scripts\python.exe -m modules minute-history prepare-factors --config config\quant_etl.toml
+.\.venv\Scripts\python.exe -m modules minute-history inventory --config config\quant_etl.toml
+.\.venv\Scripts\python.exe -u -m modules minute-history sample --year 2025 --refresh-sample --config config\quant_etl.toml
+.\.venv\Scripts\python.exe -u -m modules minute-history validate --year 2025 --config config\quant_etl.toml
+.\.venv\Scripts\python.exe -m modules minute-history budget --config config\quant_etl.toml
+```
 
-### 3. Tushare 特征盘点与可用性探测
-- [ ] 先按字段族建立 feature_catalog.csv，再有界探测权限与覆盖，不先全市场盲拉。“所有可获取特征”以本账号、服务、接口版本及历史范围的盘点结果为准，不预先声称无限字段/全历史可得。
-- [ ] 字段族清单至少包括：证券主数据/上市退市与历史名称、交易日历、daily未复权日线、daily_basic换手率/量比/估值/股本/市值/股息率、涨跌停/停复牌、历史行业；评估权限允许的 moneyflow、margin_detail、资金持股、股东、分红事件和财报income/balancesheet/cashflow/fina_indicator等。另列全部可访问相关接口，决定纳入/排除及研究用途，不能漏接口后声称全覆盖。
-- [ ] 每个字段记录：接口/参数/供应商版本、描述、数据类型、单位、频率、历史开始/结束、复权口径、实体键、发布日期/实际可用时间、修订与版本语义、空值定义、权限状态、覆盖率、验证方法、是否适合作为盘中已知特征。
-- [ ] 用2025及早期年份、SH/SZ/BJ合法样本探测，分别标记 available / permission_denied / unavailable_for_period / empty_valid_response / request_failed / not_applicable / not_selected。请求错误不能当作空值；空响应必须核对上市期、交易日和接口语义。
-- [ ] 请求分页有明确页数/总量上限，稳定键去重并检查是否截断；超限、重复分页、连续错误或权限拒绝停止受影响接口，记录缺口，不无限重试。
-- [ ] 先尽量补齐所有有权限、有历史依据、与研究相关的字段；未覆盖项逐字段列原因与替代来源。输出 feature_coverage.json 与 unresolved_features.csv，不能把所有 null 解释成“已获取”。
-- 人工门槛：提交字段清单、可得/不可得及剩余缺口供确认；未解决核心价格、量额、因子依赖不能进入正式解析。非核心字段缺口需经接受并在交付中显式标明，不能宣称“所有字段齐全”。
+然后对配置范围逐年执行，顺序固定为`2025→2024→…→2000`：
 
-### 4. 历史依赖落盘与 point-in-time 关联
-- [ ] 先按日期批量获取接口支持的全市场数据，再按实际需求补证券，避免逐分钟或重复逐年请求同一历史资料。
-- [ ] 原始API响应仅落盘一次，可用压缩JSONL等紧凑格式；记录请求参数、接口、抓取时间、原始响应哈希、供应商字段与单位、数据版本。日志/缓存元数据不得含token，离线执行必须能只用ZIP+因子+缓存复现。
-- [ ] 日线/日级指标按证券交易日关联，不错连前后日；日终数据标 available_at/用途限制，不能在当日9:31当作已知信号。
-- [ ] 财报等按实际公告/可知时间关联，不以报告期回填历史；同报告期有修订但无首次发布版本时必须标“修订历史不可完全复原”，不得声称严格PIT。
-- [ ] 行业/股本/名称/ST等只有当前快照时，不回填历史。历史流通股本计算换手率时核实当时生效日期、股/万股及流通股/自由流通口径。
-- [ ] 20261130锚点是事后统一价格标尺，不是当时可知特征；研究接口应区分事后归一化与可交易时点特征。raw价格回放必须使用对应当日R。
-- 交付：缓存索引与哈希、字段映射、as-of关联测试、缺失与未来信息泄漏报告。
+```powershell
+.\.venv\Scripts\python.exe -u -m modules minute-history build --year YEAR --supervise --config config\quant_etl.toml
+.\.venv\Scripts\python.exe -m modules minute-history validate-year --year YEAR --config config\quant_etl.toml
+```
 
-### 5. 实现流式转换与精度契约
-- [ ] 定义并版本化JSONL schema；每证券交易日一行、分钟数组每列有显式定义，包含代码/日期、qfq OHLC、raw_volume、raw_amount、日级 R、元数据的source/as_of/available_at。不得再输出重复raw OHLC；完整因子与来源在依赖/manifest可追溯。
-- [ ] 因子/源价用十进制读取与明确precision/rounding计算。R不是任意四舍五入的显示值，价格也不提前保留两位小数。
-- [ ] 优先使用无浮点中转的JSON十进制数值序列化；若采用有损数值表达，先把最小源价格分辨率、比例量级、价格误差与反算误差预算落实为配置与测试，禁止只写“足够精度”。验收容差不得宽于声明的误差预算。
-- [ ] 原始量额以源十进制为准。浮点尾差是否规范化需独立证据、明确规则及原值差异摘要；默认不盲目round为整数，更不能截断。零量VWAP=null，量额单位在派生前一致。
-- [ ] 校验分钟唯一键、时间单调、交易日期/年份、OHLC包络、有限数及量额非负；历史交易时段规则版本化，不能一律补到240分钟或静默修复非法OHLC。
-- [ ] ZIP逐成员读取，证券/日分组，分片写出、限制句柄，不全量解压；多成员相同代码/重叠分钟必须检测。
-- [ ] 年度倒序不代表证券内部日期倒序。rolling特征计算时证券内按时间正序；2025的前置窗口从2024及更早必要源只读获取，依赖窗口长度和不足状态记录，不重建更早年度输出、不跨停牌硬填假分钟。
-- [ ] 单年构建写临时分片，校验成功再发布；日志与断点记录包括输入哈希、schema/config/代码版本及完整分片校验，变化时拒绝错误续跑。
-- 交付：实现、有限资源日志、合成回归测试及可运行CLI。测试至少覆盖分红/送转等因子跳变、缺锚点、重复/缺分钟、0量额、非法值、日期边界、跨年窗口、PIT、失败清理/重跑去重。
+当年`report_dir/YEAR/acceptance.json`为`full_year_source_pass`且正式目录验证通过后，才将`YEAR`减1。若年份目录已存在，先`validate-year`：通过就登记为已验收并继续；失败则保留原件并调查，禁止覆盖。年度报错、超时、空间不足、因子覆盖失败或无进度时，停止当前年份和更早年份，修复后从该年份重新构建；用户要求“不要在2025完成后停止”不代表忽略质量失败。
 
-### 6. 独立验收器与2025样本
-- [ ] 独立验收器直接读取ZIP原文和因子/缓存，不调用主转换价格函数来“自证正确”；逐键/逐条或流式全量验证，摘要写正式报告目录。
-- [ ] 样本采用固定种子和显式名单，覆盖不同交易所/新老证券/高低价格、量额边界、因子跳变/分红送转配股、停牌/上市、跨年滚动窗口。实际不存在或无法核实的类别必须标明，不能伪造样本。
-- [ ] 自动核对 qfq_price≈raw_price×R 与 raw_replay≈qfq_price/R，按已声明误差预算判定；逐分钟raw量额守恒、日聚合守恒，不以显示两位小数一致为充分条件。
-- [ ] 分钟聚合原始日OHLC/量额，核实Tushare daily的股/手、元/千元等单位后比对；供应商源差异列绝对/相对值与原因，不能修改原始输入凑齐。未解释差异为验收失败，已解释例外需明确接受。
-- [ ] 独立复算VWAP、换手率、滚动特征与PIT关联，拒绝复权价格乘raw量伪造amount。可选统一股数口径volume没有可靠事件比例则不生成。
-- [ ] 给用户交付2025样本JSONL、human_comparison.csv（代码/日期/分钟、原价、A、anchor、R、qfq、回放价、raw量额、单位/差异/来源）、acceptance.json与运行命令。
-- 硬门槛：2025样本自动通过且用户人工确认前，不启动全2025或更早年度批量解析。
+## 年度验收与交付
 
-### 7. 正式年度执行（2025→2000）
+每年需检查：
 
-当前实现补充：build自动按年度日历为daily/daily_basic和4组日特征分页取全市场数据，再取历史名称/行业；API并发与分页/内存均有界。每个输出记录先独立对源价格、反算、量额核验，年度文件再读回哈希/计数后原子发布。源证券不会因供应商指标缺失被跳过。supplier_difference_policy=report_source_preserved保留源值、列全量差异，full_year_source_pass不等于provider_parity_pass。历史旧清单是验收目标，已实现程度以测试/实际报告为准，不把仍未运行的条目误标完成。
-- [ ] 人工门槛通过后按配置生成2025；当前年成功退出并通过全量独立验收，再进入下一年。
-- [ ] 年度交付为 output/YYYY/*.jsonl、manifest.json与验收摘要。统计包含：源/有效/排除/失败证券日与分钟数，重复键、缺因子/锚点、量额及价格最大误差、API字段覆盖/缺失、输入输出哈希、字段/配置/代码版本、进度与完成状态。
-- [ ] 年度正式发布不得有未归因记录丢失、静默跳过或核心字段缺口。遇容量不足、未解释差异、权限数据缺口影响核心计算、任务超时/无进度，停止后续年度并报告。
-- [ ] 不重写已验收年度，不保留无用全量中间行情；年度失败清理仅本次所有、确认不再使用的临时文件，不能删除用户已有结果。
-- [ ] 每年可立即供人工抽验，2024、2023依次倒序直到2000，不以提前启动多年度并行破坏检查顺序。
+- 输入与输出证券/日期/分钟键覆盖一致；不静默剔除退市证券、代码变化证券或缺Tushare指标证券。
+- 所有有效源分钟均通过日期、时间顺序、OHLC包络、量额非负与ZIP完整性检查。
+- 复权公式、`adjustment_weight`及反向回放独立复算；量额恢复为股/元后守恒；成交额日差异按配置阈值和源精度证据分别报告。
+- 所有浮点字段符合最大精度，无NaN/Infinity/科学计数法；纯六位顶层键，旧`i/d/code/name`结构，`d`恰为11列，输出文件命名包含正确日期。
+- `manifest.json`记录源、因子、程序、配置、API依赖哈希及证券日/分钟数；`acceptance.json`写覆盖、舍入、缺口、差异、发布状态。
+- `supplier_differences.csv`、`tushare_metadata_gaps.csv`及缺失汇总文档单独审阅。`full_year_source_pass`不表示Tushare特征完整或供应商精确parity。
 
-### 8. 命令接口与交付核查（预检与样本已实现，年度仍未认证）
-建议统一入口，实际名称需在实现中固定并同步文档：
-- quant-etl minute-history prepare-factors --config config/quant_etl.toml
-- quant-etl minute-history inventory --config config/quant_etl.toml
-- quant-etl minute-history features --config config/quant_etl.toml
-- quant-etl minute-history sample --year 2025 --config config/quant_etl.toml
-- quant-etl minute-history validate --year 2025 --config config/quant_etl.toml
-- quant-etl minute-history build --year 2025 --config config/quant_etl.toml
-- quant-etl minute-history run --config config/quant_etl.toml（读取descending年序；必须受人工批准门槛约束）
+## 进度、时间和资源
 
-build/sample是处理操作，validate为独立只读校验；所有操作成功返回0、失败非0。不能在失败状态继续循环，接口未实现前不得报告“可执行完成”。
+年度命令通过`--supervise`运行归属子进程，硬超时来自`execution.max_runtime_seconds`，当前为24小时/年。单次Tushare请求仍有独立超时、有限重试和退避；全进程仍有内存、总行数、磁盘保留和worker树终止限制。`execution.json`记录父子PID、完整命令、开始时间、退出码；`progress.json`记录阶段、证券进度、证券日、分钟数、最后代码和耗时。元数据请求另有`metadata_progress.json`，不得把它当作行情解析进度。
 
-完成交付还需：CI通过、无秘密入库、任务变更文档齐全、输入→依赖→输出可离线重现、review与验收报告可审阅。无法取得的Tushare字段或无法解释的源差异必须作为明确未完成项，不以“业界范式”替代实证。
+长任务每隔一段时间记录两次progress快照，以计数/耗时增量核实速率。年度结束报告须记录单年实际总耗时；全范围结束后汇总总墙钟时间与逐年时间。任务创建staging前检查预估输出大小、当前可用空间和保留空间；构建中也持续检查空间、内存、总行数、句柄数和超时。没有可靠性能数据时不预报完成时刻。
 
-## 2026-12-01范围修订：每日结果准入
+超时/取消后按`execution.json`核实本任务worker及其后代已经退出。年度暂存固定为`.YEAR.staging`，每10只证券保存一次原子检查点；重启时校验源ZIP、配置、程序、复权因子、元数据响应和证券顺序签名，截断检查点之后的未提交尾部并续跑。任何签名或文件校验不符都保留现场并失败，不自动删除或覆盖。正式年份始终拒绝覆盖。
 
-每日quant_data仅保存行情、daily_basic非重复指标、资金流/融资融券/涨跌停价和大宗当日汇总，分组契约见data-contracts.md。移除历史事件列表、财报/席位明细、未认证技术指标及缓存引用；不再由sample采集事件全历史。旧计划中的全面接口盘点只表示研究/后续归档范围，不表示全部写入i。
+## 尚需由年度执行报告证明的事项
 
-执行：在任务分支修改白名单和单TOML；单测验证负净流入、单位、大宗聚合/重复、错日期和空/失败区分；禁止网络重建5日，逐项比较分钟数组和其他i值；独立验收保留源量额差异；记录体积与变更。完整Tushare归档后续单独实施，先审查复用dataset，暂不启动。
+样例仅证明所选10只证券和一个交易日，不证明2000-2025全市场输入、Tushare每日覆盖、行业PIT、供应商量额parity或总耗时。每一项按年度报告记录真实结果；如某年不满足上面的完整性门槛，后续年度不启动并清楚记录停止原因。

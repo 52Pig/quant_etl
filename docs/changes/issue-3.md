@@ -1,5 +1,166 @@
 # issue #3 变更记录
 
+## 2026-12-08 撤回多余的首笔成交分钟截断
+
+- 逐列复核 2025 年 d 数组未发现分钟数值使用后续分钟或日终数据。先前将未来筛选风险外推为首笔成交截断，属于不必要的额外规则，现已撤回。
+- 时点模式恢复保留源文件中有交易日的全部分钟行，包括首笔成交前源文件已有的零成交分钟及首笔成交后的零成交分钟。没有任何成交的整日仍按既有规则跳过。
+- 新增回归测试确认：对有交易的日期保留首笔成交前后源分钟；全天零成交日期不输出。
+- 2024、2023 成品此前按错误的首笔成交截断生成，现按恢复后的规则重建并复验。
+
+## 2026-12-07 修复分钟训练版历史名称记录重叠
+
+- 601368.SH 的两条公告有效期重叠，名称均为绿城水务。相同名称沿用最早已公开的有效公告。不同名称冲突时，将名称留空并记录状态，行情继续解析。
+- 使用本地缓存核对 2025-06-25 和 2025-06-26，均取 2015-06-12 已公开的名称。增加同名重复、异名冲突和当日公告过滤回归用例。
+- 核对年度输入签名与已提交前缀后，从 3,770 只股票的断点恢复 2025 年离线任务。
+
+## 2026-12-07 修正分钟训练数据的未来信息
+
+- 2025 年新增离线时点模式，按逐股最早的历史因子归一化分钟价，日终字段集中在 i.post_close。
+- 保留原有 JSONL 文件命名、分钟列顺序、量额及精度。名称按历史公告证据保留，缺少可用日期的分类留空，分钟换手率等待可验证的盘前股本。
+- 2025-01-02 十只股票的 2,400 条源分钟已完成独立回放校验。供应商历史修订仍缺少逐版本证据。
+
+## 2026-12-07 恢复 2016–2000 分钟构建队列
+
+- 2018、2017 已通过原始分钟源回放和基础资料验收。队列从 2016、2015 继续，保留已发布年度和已有断点。
+- 2016、2015 各有 244 个交易日，分别核对了 732 笔日级请求及响应路径。预检串行补写共享的逐股复权因子，随后按年份并行执行分钟构建。
+- 本地队列通过进程命令区分日级缓存和分钟构建，通过年度输出根目录定位年度暂存目录。
+- 这一批使用原有前复权行情口径。最新因子锚点可能纳入历史交易日之后的公司行为。训练特征的逐时点行情和历史分类仍需单独验收。
+
+## 2026-12-07 优化 Tushare 日级缓存采集
+
+- 同一报告目录下的进程共用请求间隔限制，初次网络请求和重试都计入，缓存命中直接返回。
+- 日级采集每年最多 4 路并发。示例配置为 200 次/分钟，本地按用户提供的 15000 积分档设置为 400 次/分钟，给代理和其他调用留出余量。代理的实际限额、响应速度和提速幅度需以运行记录为准。
+
+## 2026-12-06 修正 2018、2017 分钟源行情校验
+
+- 2018 年发现 18 条、2017 年发现 9 条 11:30 源记录的收盘价超出该分钟 low/high 一档或少数多档。已按代码、日期、时间和六个原始值逐条加入配置白名单，保留源值，不修正价格、成交量或成交额。
+- 两年还发现 15:00 记录的收盘竞价价在有成交量、成交额时也可能超出该分钟 low/high。此前解析器只允许量额为零的15:00记录，现改为对15:00收盘竞价只校验open位于low/high，close原样保留。其他时间点仍严格校验OHLC包络。
+- 2018、2017已有检查点和暂存文件保留，修复后从各自已提交股票前缀续跑，不删除已生成数据。
+- 验证：新增非零成交量15:00收盘竞价回归测试，现有分钟解析测试集应全部通过。年度构建完成后继续执行`validate-year`。
+
+## 2026-12-06 修正零成交占位日阻断复权预检
+
+- 2018 年 `000511.SZ / 20180102` 与 2017 年 `000033.SZ / 20170103` 的源分钟行全天成交量、成交额均为零。分钟构建会省略这类停牌/无成交占位日，因此无需这些日期的复权因子。
+- 复权预检扫描源ZIP时现按`vol`或`amount`是否非零收集日期，同时仍验证每行日期格式、年份和顺序。真实有成交的日期仍必须取得精确因子。
+- 2018、2017预检此前因此误报Tushare缺少精确记录并退出，修正后需要重新扫描，再继续两年分钟构建。
+- 验证：新增全天零成交日期过滤回归测试，并运行分钟解析测试集。
+
+## 2026-12-06 续查 2019 和 2020 的分钟价格异常
+
+- 扫描两个年度的原始 ZIP，2020 年发现 8 条、2019 年发现 13 条收盘价越过源最高或最低价的记录，均发生在 11:30。每条例外用证券、时间戳、四个价格、成交量和成交额精确匹配。
+- 例外仅表示已确认源字段之间存在矛盾。保留源价格和量额，按原复权规则转换。这些记录的真实分钟价格仍待独立逐笔数据核验。2020 年 300782.SZ 的收盘价低于源最低价 0.90 元。
+- 两年各保留 250 只股票的检查点，新增的 19 条例外均位于尚未提交的股票，继续使用已完成的日级缓存。
+
+## 2026-12-06：记录两条源分钟OHLC包络异常
+
+- 2019 `000004.SZ / 2019-02-21 11:30:00` 和 2020 `000576.SZ / 2020-04-09 11:30:00` 的源记录分别出现 `close` 比 `low` 低 0.01 元。原始成交量和成交额均正常。
+- 配置增加精确到年份、证券和时间戳的源异常白名单，只保留原始 OHLC，不修正 high/low，不放宽其他分钟记录的包络校验。
+- 两个年度任务已因这两条源异常停止，修复后应从现有 staging 断点续跑。单元测试 87 项通过，`git diff --check`通过。
+
+## 2026-12-06：接受早期行业与板块历史源缺口
+
+- GitHub与本地来源核查后，2000-2005年这10只证券没有可确认的同期行业和板块记录。按用户确认，不用当前分类或后续年份分类倒填，也不排除证券本身。
+- 唯一TOML配置新增按证券代码和日期限定的元数据例外。股票名称仍须有效，`industry_name`写`null`、`sector_list`写`[]`，输出`i.basic_metadata_exception`及`accepted_historical_source_gap`状态供下游识别。其他日期和证券继续执行原有基础资料验收。
+- 基础资料预取将此类记录标记为`accepted_metadata_exception`，年度状态显示`complete_with_exceptions`；未覆盖的字段仍属于`partial`。
+- 2021分钟构建另有复权输入变化导致的断点错误：已写入1,061,606个证券日后在`920167.BJ`停止，报错为`history changed after prepare-factors`。接续时应按当前复权文件重新生成准备清单，再利用既有staging断点续跑。2022-2025均有年度验收记录。
+- 验证：87项单元测试通过，`git diff --check`通过；正式年份输出尚未改写。2021断点续跑仍待执行。
+
+## 2026-12-04：补齐缺失基础元数据并设为年度验收门槛
+
+- 复核发现此前元数据回填仅覆盖本地快照已有内容：2025已生成文件仍有名称、行业、板块缺失。本地快照缺值时，年度性能开关又把`namechange`和申万历史成分查询一并跳过。
+- 修正为本地快照优先；名称、行业或板块缺失时，按证券代码只请求一次Tushare历史接口并缓存响应，按交易日有效区间取值。申万`out_date`当天仍属于旧分类，区间首尾均包含；`namechange`无事件记录时精确回退到`stock_basic(ts_code=...)`。价格、分钟量额及分钟数组不变。可选资金流、融资融券、大宗交易等接口仍可跳过。
+- 已发布年度运行`repair-year-metadata`时也采用相同补源逻辑，原子更新逐日JSONL和manifest，并把每条数据响应作为依赖留档。Tushare无匹配记录时保留schema字段的null/空字符串并写`no_matching_records`、`source_coverage_incomplete`，将缺项记入年度缺口报告；继续解析分钟行情，不按名称猜测或用其他股票分类替代。重复/冲突记录、错误证券代码等结构问题仍失败。
+- 验证：测试覆盖响应缓存复用、名称主表回退、申万`out_date`边界和无匹配时不阻断。实际Tushare抽查`000040.SZ / 20250102`可取名称和申万一至三级；`001391.SZ / 20250102`验证旧分类结束日边界；`873833.BJ / 20240102`之前会阻断、现已越过并继续解析。`300114.SZ`仍无供应商名称/分类记录，缺口会明示，不伪造值。
+
+## 2026-12-04：年度输出补齐本地基础元数据
+
+- 原因：样例流程带有本地名称/行业/板块快照，年度常规Tushare路径没有将该快照传入输出组装器，导致2025正式输出与样例的`name`、`industry_name`、`sector_list`不一致。
+- 修正年度元数据传递；`sector_list`按既有样例写入申万一至三级，申万一级也保留在`industry_name`。增加`repair-year-metadata`命令，读取已发布JSONL逐行回填本地快照中可用字段，保留未知值，不虚构分类；逐文件原子替换、记录断点并更新manifest输出哈希/快照依赖。
+- 修复过程断言每条记录的分钟数组在内存中保持不变，结束后执行年度manifest、因子和依赖校验。每个日期文件原子替换，检查点含修复策略签名及待提交哈希，支持中断后恢复。
+- 本地来源覆盖检查：2025源证券5,748只中，名称约覆盖5,469只、行业约覆盖5,470只、申万二/三级分类约4,038只；其余证券保留空值并计入修复报告，不根据名称或其他股票推断分类。
+- 实际修复：首轮回填名称1,269,807条、行业1,269,876条、板块981,059条；按样例补全申万一级后，又有955,301条`sector_list`更新。分钟数组未重算。
+- 验证：61项单元测试通过；2025-01-02样例10只证券的名称、行业、板块及来源/日期字段90项逐一对照，差异为0。243个输出文件完成年度校验，共1,317,780个证券日、316,266,961条分钟；价格回放、量额、输出哈希和依赖校验通过。验收的`provider_parity_pass`仍为false，保留1,295,407项供应商差异及48,128项Tushare元数据缺口。
+
+## 2026-12-04：2024复权因子源缺行修复
+
+- 2024解析在`301580.SZ`、`20240626`处失败。历史因子文件从`20240627`开始，未用次日值推算。
+- Tushare `adj_factor`按证券和交易日精确查询返回唯一记录`301580.SZ / 20240626 / 1.0`；原始响应已在本地请求缓存留存。将该行原子插入本地历史因子CSV，行数590，无重复日期。文件SHA256由`db5e69d2aa229784d762efc63981de9727cb49b195c4be7276bbfa76b00ef3f4`变为`475cc71838d61b5b448008cc9ac46bfbf6aee420c5eb1234088de293f0a44d45`；请求缓存SHA256为`d5c325fe53baf2ed2e159f6a538885df81f6668360e39b1d6f28ff66ec51c634`。
+- 保留2,850只证券已提交断点；缺因子股票尚未进入完成前缀。断点签名仅迁移到当前元数据代码版本，并在报告保存迁移前后签名和迁移理由；恢复后仍执行全年的价格回放、量额与输出哈希校验。
+- 验证：Tushare响应代码/日期唯一匹配，因子CSV插入后读回校验通过；2024断点续跑中。
+- 继续检查同一交易日后发现12只源证券的`20240626`因子缺行、分钟源各有240条。用Tushare全市场`adj_factor(trade_date=20240626)`响应逐只唯一匹配后，仅向缺行文件插入12条实返因子；不改任何已有值。将`prepare-factors`重跑并保留3,000只证券断点续跑。上述新增因子只早于2025行情区间；2025 manifest中14只相关股票的全历史文件哈希同步刷新，并重验通过。
+- 当前2024续跑已越过`600136.SH`，进度3,209/5,441只证券；仍在执行。
+
+## 2026-12-04：解析时自动修复精确因子缺行
+
+- 复核再次失败的`920002.BJ / 20240530`：Tushare按日全市场`adj_factor`返回5,364条，其中精确记录为`1.0`；2025历史报告也曾记录该证券的因子覆盖缺口。根因是本地历史CSV单日缺行，不能按相邻日值推算。
+- 年度解析新增按交易日的Tushare全市场因子响应复用。只接受正确交易日、唯一证券代码、正因子；原子补入本地CSV，更新内存及磁盘prepared因子清单，把原始缓存登记为年度依赖并写入`adj-factor-auto-repairs.jsonl`。既有自动修复审计在断点恢复时重载为依赖。
+- 若API失败、响应结构不合法或供应商无该证券当日因子，仍停止并保留断点；不会填默认值、借邻日或静默跳过。
+- 验证：新增自动补入/manifest更新/审计依赖测试和无精确记录拒绝测试；执行结果待记录。
+
+## 2026-12-03：输出契约定稿及倒序执行说明
+
+- 原因：样例schema已升至v3，但文档仍把它标成讨论稿；字段表、旧年度性能策略、实际代码与运行步骤有互相矛盾的描述，无法据文档独立生成或验收数据。
+- 将`data-contracts.md`整理为当前规范，逐项记录旧JSONL外层键、`i`全部字段与类型、`d`的11列、单位、小数上限、公式、来源及null/状态语义；明确输出文件仍为`hs_quant_base_YYYYMMDD.json`且内容是JSONL。
+- 重写`runbook.md`和issue #3执行计划，记录配置路径、输入输出、复权公式、空间/超时/进程追踪、年度门槛、已有目录策略以及2025→2000逐年验收命令。同步文档索引与架构数据流/调用关系说明。
+- 本次为文档一致性修正，不改变解析实现、配置值或数据。完成后须复查字段字典与`legacy_transform_record`实际生成字段、运行命令与CLI一致，再开始年度数据处理。
+- 验证：56项单元测试通过；更新文档中的本地链接全部存在；样例实际`i`字段62项逐一对应契约，`d`固定11列；`git diff --check`通过。旧报告显示上一轮2025解析完成但Tushare每日指标覆盖为0且行情目录已被删除，该历史报告不作为本轮数据。
+
+## 2026-12-03：年度构建应用明确证券排除清单
+
+- 原因：全量inventory发现历史分钟ZIP含债券`000022.SZ`、`000043.SZ`和用户明确要求删除的`600849.SH`，而当前代码只在inventory备注排除原因、年度build仍将其作为缺因子股票，导致盘点和构建口径不一致。
+- 在唯一TOML及example中记录上述三只代码及用户确认的排除原因；年度构建与盘点共用排除规则。年度manifest/验收返回原始证券数、纳入证券数、排除数和代码原因，不修改ZIP或静默丢弃成员。
+- 新增年度小型集成测试：债券源成员无因子文件时仍明确列入排除，剩余有效股票照常通过全量build和validate。
+- 全量inventory重新执行后，仅余2012–2018的`601313.SH`共7个证券年缺历史文件与锚点；该证券没有被排除。Tushare `adj_factor`返回合法空响应，`stock_basic` L/P/D查询均未找到该代码；2018 ZIP仍包含该名称成员，故在澄清前不能把它静默过滤或猜测为其他代码。
+- 全范围磁盘估算约459.4GB，D盘可用约452.3GB且要求保留20GiB，因此全历史预算未通过。单年开始前仍有每年空间门槛；可运行预算允许的较新年份，达到保留空间后停止。
+- 验证：56项单元测试通过，2025样例重新`validate`仍为`automatic_sample_pass`，26年inventory及budget报告已刷新。年度行情未因磁盘预检和601313缺口而跳过检查。
+
+## 2026-12-03：按用户确认排除601313.SH源异常
+
+- 证据：2012–2018 ZIP成员包含`601313.SH`，但本地无历史复权文件/锚点；受限Tushare查询`adj_factor`返回0行，证券主表`stock_basic`的L/P/D集合也均未找到代码。该代码不能通过当前来源建立可信复权价格。
+- 用户确认将其标记为源数据异常并排除；在本地配置及脱敏example的`[tasks.minute_history.exclusions]`增加该代码及原因。年度manifest将记录每年实际出现的排除代码和来源成员计数，不改写ZIP。
+- 更新数据契约、运行手册、执行计划及排除清单测试。当前2025构建已在运行中，启动的worker读取的是启动时配置；从下一年度worker起使用新的排除清单。
+- 验证：57项测试及`git diff --check`通过；全范围inventory重跑为`inventory_ready`，26年未解决证券年缺口为0，所有排除代码和数量已写报告。budget仍因全范围空间不足标记`blocked_disk_budget`；逐年构建按独立空间门槛继续。
+
+## 2026-12-03：年度进度初始化
+
+- 构建启动时旧`progress.json`仍显示上轮`full_year_source_pass`，但本轮在准备日级Tushare数据。修改年度入口，在元数据请求前先写`phase=preparing_metadata`及进程/目标信息；接口请求明细仍写`metadata_progress.json`。
+- 增加回归检查，确认元数据准备开始前已经重置行情进度状态。
+- 验证：56项单元测试及`git diff --check`通过。当前2025 worker在代码改动前启动，已单独将其`progress.json`修正为`preparing_metadata`；后续年度进程会使用更新后的代码。
+
+## 2026-12-03：按实测样例修正年度空间估算
+
+- `budget`测得2025十只样例输出/源未压缩字节比为1.5718。原年度构建参数4.0会把单年输出空间估计放大到实测的2.54倍，可能在磁盘仍足够时过早阻断。
+- 本地正式配置与脱敏example的`annual.output_source_multiplier`统一为2.0，约比样例比率多27%；全范围估算仍额外按`safety_multiplier=1.25`留出空间，单年构建仍保留`min_free_bytes=20GiB`硬门槛。
+- 全范围budget当前估算约459.4GB，D盘可用约452.3GB；全26年仍未满足估算加保留空间的要求。逐年运行在每年独立检查通过时继续，达到硬余量后停止。
+- 验证：配置解析、文档更新待本轮最终检查；2025进程使用启动时已加载的系数4.0，本次调整从后续年度生效。
+
+## 2026-12-03：补充每日指标组的进度跟踪
+
+- 发现全市场daily/daily_basic基础字段组和每日市值/PE TTM补充字段组分阶段取数；补充组原先不更新`metadata_progress.json`，可能在网络等待时让用户看到过期日期/无进度。
+- 每个补充字段组请求前后均写当前交易日、接口、字段组、状态、完成数、总数、缓存行数和工作集，并输出日期级进度日志。增加无网络测试验证状态写入与字段合并。
+- 验证：57项单元测试及`git diff --check`通过。当前正在运行的2025 worker不热加载此代码，遇到补充阶段时用其原始依赖缓存文件数及外层执行状态核查。
+
+## 2026-12-03：年度监督时限匹配批量接口延迟
+
+- 2025实际批量获取速度到2025-02-13为49个成功接口请求/约47分钟，逐日daily及daily_basic均约5,380行；该速度下基础字段和市值补充组可能贴近原12小时worker上限。
+- 配置及example将`execution.max_runtime_seconds`改为24小时；单次接口仍有90秒超时、最多4次尝试及退避，supervisor继续硬终止worker树；8GiB内存、2,000万行、20GiB磁盘保留不变。
+- 当前已经运行的2025 worker是启动时读取的12小时配置，不受修改影响；已成功的API缓存可供超时后的受监督重跑复用。后续年份使用24小时配置。
+- 验证：待测试和配置一致性核查后补录。
+
+## 2026-12-02：按Tushare接口说明批量获取日线及每日指标
+
+- 原因：逐股请求日线/每日指标请求数过多；当前本地缓存稀疏，不能用零散命中冒充完整覆盖。用户要求这类每日指标只采用Tushare。
+- 根据dataMCP `describe_apis`核实：`daily`、`daily_basic`均支持`trade_date`全市场查询，单次最多6000条，schema未声明`limit`/`offset`。修改 `minute_history/pipeline.py` 为每接口每交易日单次请求，按证券代码建当日索引后关联分钟记录。原始成功响应保存在既有Tushare依赖缓存中，不另建行情中间目录。
+- `skip_tushare_enrichment=true`现在仅跳过可选增强接口，不再跳过daily/daily_basic；量比、普通/自由流通换手率及股本按Tushare字段映射写入。请求失败显式记录缺口；错日期、重复代码、身份异常、越过分页边界拒绝继续。
+- 配置仅在唯一TOML及example同步新增批量接口及daily_basic字段白名单；删除未在接口schema中的分页参数；其它本地凭据保持原样，未打印或提交。
+- MCP单日数据请求返回40101/DataAPI token expired；项目本地Tushare SDK按文档参数发出的单日daily_basic请求超时，也未取得真实响应。`call_api`要求gzip响应协商。模拟请求测试和配置检查通过；有效网络吞吐、逐年字段覆盖、2000年历史可用性均未验证，未覆盖正式年度输出。
+- 样例入口现在与年度任务共用按trade_date批量daily/daily_basic获取，样例只对每个日期发一组全市场请求；数据响应gzip解压并设置压缩/解压后大小上限。样例网络设置单独限为配置的1次/25秒，缺失只记录状态，分钟转换继续。Tushare metrics不再被样例路径固定标记deferred。
+- 2025-01-02十证券样例实测：daily与精简daily_basic各按trade_date批量返回5,369行，十只样例全部命中。daily_basic fields包括键、普通换手率、自由流通换手率、量比、流通股本；四项在十只样例中均非空。独立校验读取manifest引用的压缩批量原始响应，不进行逐股接口重查。
+- 样例按性能拆成daily_basic核心6字段和市场5字段两次全市场请求。市场字段组按trade_date成功返回5,369行，十只全命中；总市值、流通市值转换为亿元写入`i.total_mv`/`i.circ_mv`，PE TTM写入`i.pe_ttm`。样例有市值/流通市值/换手率/量比等关键值时才发布。
+- 年度`daily_basic`也配置为核心字段组加市场字段组两次按日批量请求；市场组服务失败仍记录字段缺口，不阻断分钟转换，但不会用其他供应商或旧的未文档分页缓存补值。
+- `daily_basic_coverage`区分响应未含字段与响应含字段但值为null。万科A 000002.SZ/20250102的Tushare raw `pe_ttm`确为null，raw普通`pe`为6.9744；按截至当日已公告的归母净利润TTM计算，2023FY 12.1627bn + 2024Q3 YTD (-17.9433bn) - 2023Q3 YTD 13.6215bn = -19.4021bn。负TTM利润下PE(TTM)无正的可比市盈率，保留null；样例未请求普通`pe`，故其输出也为空，不能拿普通PE替换。
+- 精简daily_basic批次仅选六个字段，约14字段的较大响应单次请求超时；全量日指标覆盖尚不能由此证明。复核后将分钟汇总与日线的差异拆成精确parity和源精度一致：十只分钟成交量均为100股步长，Tushare日量舍入到100股逐只与分钟和相等；每根分钟金额都可被float32表示，差异低于按每根float32半ULP累加并加日金额精度得出的界限。20项非零差值仍逐项保留；状态改为`automatic_sample_pass`、`supplier_parity_verified=false`、`source_precision_consistent=true`。这证明差异符合观察到的精度特征，不证明原始未量化分钟金额，也不宣称逐元相等。全量未启动。
+
 ## 2026-12-02：10证券离线样例、基础信息与紧凑数值精度
 
 - 全年输出抽查发现旧价格精度28位且Tushare跳过时名称/行业为空；按用户要求不以这份全年输出作为验收，先给10只不同沪深证券样例。
@@ -113,7 +274,7 @@
 ## 2026-12-01：数据契约讨论稿落盘
 
 - 将聊天讨论的文件布局、11列数组、股/手和元/万元/亿元、百分比精度、换手率、行业/板块历史语义、去重、缺失与负值规则统一写入data-contracts.md。
-- 标明待最终确认；拟schema3，金额/市值单位改变必须由消费者识别。保留早期实现说明仅作历史，不与新草案混称已全部实现。
+- 当时标明待最终确认并拟升级schema3；该讨论稿已由2026-12-03定稿契约取代。保留此条仅作变更历史，不作为当前字段规范。
 - 明确独立源值核对、舍入误差预算及市场源差异不能强行对齐。落盘不代表全量放行；本次不再生成样本。
 - 本次仅提交文档；已有未提交代码/测试/配置修改保持原样，待契约确认后统一验收。
 
@@ -160,4 +321,70 @@
 - 年度构建/特征批量/PIT完整性/容量认证未完成。build/run拒绝执行，不因占位入口而宣称实现完成。正式全量未启动、main未修改。
 - 追加实际容量估算：样本JSONL 339,579字节、对应源行108,166字节，按3.1394倍及1.25安全系数外推全26年约917.6GB，D盘剩余约412GB，budget返回blocked_disk_budget；2025单年估计约74.4GB。不能自动降低精度/删源或将未压缩JSONL改成其他交付来掩盖不足。
 - 缺口为561个不同证券、5,738证券年；抽查000004.SZ和000040.SZ的Tushare固定日因子无返回而退市主数据有返回，不能从API凭空取得该日因子。缓存了探测证据，不自动采用最后历史因子。
+- 基础资料补充复核发现北交所ZIP仍使用旧代码。通过Tushare `bse_mapping(o_code=旧代码)`映射到`920xxx.BJ`后，`index_member_all`可返回有效期匹配的申万分类。`bak_basic`仅从2023-05-18起提供数据，之前使用历史申万成分。`stock_basic.industry`和以`con_code`查询的THS/DC/TDX成员作为缺失字段的有来源回退；已有非空行业层级保持不变。
+- Windows在更新年度manifest时曾短暂锁住原子替换目标。`save`现在最多重试5次并逐次退避，超过上限仍失败并保留可续跑检查点；新增瞬时`PermissionError`回归测试。
+- 2022运行暴露出历史停牌占位日：源分钟文件整日每条记录的成交量和成交额均为0，该代码当天无Tushare日线和复权因子。解析器现仍完整读取、校验并消费这些原始行及ZIP CRC，但不输出虚假的无交易日记录，因此不要求该日因子；有成交日中单条零量分钟仍完整保留。新增停牌日回归测试，并允许该解析策略版本沿用已核验的年度证券断点。
+- 2021运行抽查000803.SZ/20210107：源15:00行close=14.43而该行OHLC区间为14.46，成交量/额为0；Tushare daily收盘价和stk_mins 15:00收盘均确认14.43。读取器仅对15:00零量额尾盘收盘行放宽close包络，保留源值；新增该时点可接受、14:59仍拒绝的边界测试。
+- 年度续跑迁移现在同时验证稳定核心签名（程序、配置、源ZIP、锚点复权映射、样本验收及交易日期）和逐证券因子哈希。已明确批准的解析规则迁移可以容忍成功供应商缓存响应哈希变化，但不能容忍核心输入或已提交因子变化。
+- 更新了基础资料字段契约及修复流程，增加北交所映射、`bak_basic`起始日期、股票行业回退和THS板块成员参数测试。2024先用映射逻辑续跑并严格验收，之后再处理2023。
 - 当前样本最大原价反算绝对误差约7.0144e-39，低于配置1e-24；新增daily_comparison.csv供人工核查所有42项日线量价对照，其中13项量额差异未通过。
+# 2026-12-05 代理故障与年度续跑
+
+- 第三方代理的历史资料接口间歇返回 `upstream_pool_exhausted`。耗尽有限重试后暂缓该接口的网络请求，复用有效缓存并记录缺口。
+- 基础资料阶段按日文件和行内检查点续跑。行情已校验的暂存结果从补资料阶段继续，年度发布仍校验名称、行业和分类列表。
+- 修复申万成分记录用作名称来源时缺少生效日的问题。全项目 75 项测试通过，年度实跑验收单独记录。
+
+## 2026-12-06 历史行业缺项补采
+
+- Tushare 历史行业缺项时读取同一交易日的 BaoStock 快照。校验源更新日期，保留来源和快照哈希。板块列表中的 BaoStock 条目只表示证监会行业分类。
+- 年末基础资料预取回读核对显示，128 条缺项已补 74 条。2006–2022 年的年末记录齐全，2000–2005 年仍缺 54 条，涉及 10 只证券。实测这六个年末交易日的 BaoStock 行业请求均返回空结果，缺项继续列在年度清单。
+- 年末快照只用于对应快照日。分钟解析逐交易日查询历史资料，年末预取计数不代表盘中可用性或全年逐日覆盖。全项目 86 项测试通过。
+
+
+## Point-in-time basic metadata repair
+
+Join by trading date and full security code against hash-verified legacy outputs. Preserve minute bytes. Retain source and reference date and list retrospective fields in `i.reference_only_fields`. Report missing counts and percentages.
+
+### Previous-session minute turnover
+
+Calculate column 10 from minute volume and the immediately preceding trading session's Tushare float share. Record cache provenance, preserve columns 0?9 and report estimated and missing rows. The reference does not establish the provider's historical revision history.
+
+### Daily indicator backfill
+
+Reuse exact-date full daily_basic cache pages and fetch missing date batches. Preserve existing non-null values and minute bytes. Persist per-field null counts and source hashes.
+
+### Historical PIT industry repair
+
+The PIT resolver now reads dated SW memberships before returning historical names. Interrupted annual staging can be repaired from the accepted per-year metadata prefetch cache before exact-prefix resume.
+
+### Industry publication-date qualification
+
+The SW membership effective date is not treated as proof of its public announcement date. Historical industry and sector values remain populated for reference, while `reference_only_fields` and `point_in_time_reference_withheld` prevent treating them as verified intraday inputs.
+
+The annual metadata prefetch fallback now supplies a reference date for cached names and preserves names without verified announcement dates as display-only values. This also avoids a missing-`name_date` failure when resuming older annual builds.
+
+The 2014 PIT resume adds exact-source-value exceptions for `000562.SZ` at `2014-08-18 11:30:00` and `2014-09-03 11:30:00`, where the source close is 0.01 below the reported low. A full 2014 ZIP scan found only these two envelope anomalies. Other values at either key continue to fail validation.
+
+## 2026-12-09??? 2013 PIT ????
+
+- ???? 2013 ??? ZIP ???? 27 ? OHLC ??????? 000522.SZ?000527.SZ?000562.SZ ? 11:30 ???????? example ?????????????????????????????????????????????????
+- ?? 000522.SZ ?????????????????2013 ??????????????????????
+
+
+## 2026-12-09 ? PIT minute archive preflight for 2012?2000
+
+The 2012 build stopped at the 11:30 bar for 000522.SZ on June 1. A full archive scan identified 47 close-only envelope anomalies at 11:30 across 000522.SZ, 000527.SZ and 000562.SZ. The job verifies the affected CSV members with the existing parser, matches exceptions on all six source values and resumes at the 110-security checkpoint. The same preflight runs ahead of each remaining year. Other envelope failures require separate diagnosis. The 105-test suite passed.
+
+
+2009?2000 PIT preflight verified 285 exact source OHLC exceptions against the minute ZIP members. For 103 listed security-days, all 240 price/volume/amount rows were empty and the cached Tushare daily response contained no matching security. The parser skips only configured full blank days, rejects mixed or incomplete days, and never synthesizes prices. All 105 existing tests passed before the queue resumed.
+
+## 2026-12-10 PIT historical factor and source amount repairs
+
+- The 2000, 2003, and 2004 builds stopped at `600018.SH` because its canonical factor CSV began on 2006-10-26. The local `T00018.SH.csv` legacy factor file covers 2000-07-19 through 2006-10-19. Its 1,506 exact daily rows were mapped to `600018.SH` in the local historical factor CSV. All 1,074 source trading dates in 2000-2004 match an exact factor row. No interpolation or default factor was used.
+- Preserved the original 4,884 factor rows from 2006-10-26 onward. The earliest factor in both the original and extended series is `1.0`, so the price weights for already-built 2006-2025 source dates remain unchanged. Refreshed only the `600018.SH` factor hash in those 20 annual manifests. The external repair audit is recorded at the PIT report root as factor-source-repairs.jsonl.
+- A full 2003 ZIP scan found exactly three negative amount rows. Each row's daily volume exactly matches cached Tushare `daily`; aggregated minute amount differs by 1 CNY. Added exact six-value source exceptions to local and example TOML and regression coverage. Any changed value remains rejected.
+- A full minute-volume scan of 2000-2004 found hundreds of thousands of decimal representations with binary floating-point tails, with a maximum observed deviation of `0.00000001` share from an integer. Since traded share volume is integral, the parser now rounds to the nearest share only within configurable `source_volume_integer_tolerance = 1e-8`; larger fractional values are not normalized. Each annual manifest records the corrected-row count and maximum adjustment.
+- Preserved the 2000 checkpoint's 450 committed securities and recorded a narrow signature migration because the parser/config update is limited to exact 2004 source exceptions outside that prefix. Resumed 2000, 2003, and 2004; started independent 2001 and 2002 builds. No accepted output directory was overwritten.
+- The full 2001 source scan found 18 factor gaps across seven securities, all on 2001-01-02, 2001-09-24, or 2001-10-08. Each source day has one nonzero 09:31 row and 239 zero placeholders. Cached Tushare `daily` and market-wide `adj_factor` responses have no exact rows for these codes. Exact local factor values immediately before and after every gap are equal. Added the 18 locally derived piecewise-constant values, updated prepared and published factor hashes, and recorded every response-cache hash and bracket in `factor-source-repairs.jsonl`. These are explicitly identified as local derivations rather than direct Tushare rows.
+- 2000, 2001, 2002, 2003 and 2004 completed with `full_year_source_pass`. Existing 2005-2013 accepted outputs were checked and remain present. Across 2000-2013, each yearly acceptance report is present and successful.
+- Annual manifests for 2000-2004 record the complete count of source volume floating-point tails normalized across committed prefixes and newly parsed suffixes. A sample audit across 2005, 2006, 2010, 2013, 2017, 2020 and 2025 found no non-cent lot volume values in the first trading-day file checked for each year.

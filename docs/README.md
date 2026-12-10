@@ -18,20 +18,21 @@
 | 领域 / 模块 | 数据契约 | 运行手册 | 执行计划 | 变更记录 |
 | --- | --- | --- | --- | --- |
 | data_source / adjustment_factor | [数据契约](tasks/data_source/adjustment_factor/data-contracts.md) | [运行手册](tasks/data_source/adjustment_factor/runbook.md) | [#1 构建历史全集](tasks/data_source/adjustment_factor/plans/issue-1-build-full-history.md) | [issue #1](changes/issue-1.md) |
+| data_source / minute_history | [数据契约](tasks/data_source/minute_history/data-contracts.md) | [运行手册](tasks/data_source/minute_history/runbook.md) | [#3 分钟数据倒序构建](tasks/data_source/minute_history/plans/issue-3-build-minute-history.md) | [issue #3](changes/issue-3.md) |
 
 ## 命名与新增规则
 
-### 规划中的任务
+### Issue #3 当前状态
 
 | 领域 / 模块 | 执行计划 | 变更记录 | 状态 |
 | --- | --- | --- | --- |
-| data_source / minute_history | [#3 分钟数据倒序构建](tasks/data_source/minute_history/plans/issue-3-build-minute-history.md) | [issue #3](changes/issue-3.md) | 规划；代码与正式数据未实施 |
+| data_source / minute_history | [#3 分钟数据倒序构建](tasks/data_source/minute_history/plans/issue-3-build-minute-history.md) | [issue #3](changes/issue-3.md) | 解析、验收及监督逻辑已实现；10证券样例已交付；年度正式数据以各年acceptance报告为准 |
 
-分钟任务已有 [样本数据契约](tasks/data_source/minute_history/data-contracts.md) 和 [预检/样本手册](tasks/data_source/minute_history/runbook.md)。已实现预检与样本，年度生产仍被真实数据缺口及未认证保障阻止。
+分钟任务的输出schema、单位、精度和缺失语义见[数据契约](tasks/data_source/minute_history/data-contracts.md)；执行门槛、命令、倒序规则和进度位置见[运行手册](tasks/data_source/minute_history/runbook.md)及[#3执行计划](tasks/data_source/minute_history/plans/issue-3-build-minute-history.md)。
 
 本账号接口样本、研究用途及限制见 [Tushare特征实测](tasks/data_source/minute_history/tushare-feature-assessment.md)。
 
-2025本轮网络性能证据、延后字段及原因见 [Issue #3 执行速度与延后特征](tasks/data_source/minute_history/plans/issue-3-2025-performance-and-deferred-features.md)。年度实现已存在并实际运行，是否完成以运行报告为准；上方早期规划状态不代表当前实现状态。
+2025本轮网络性能证据、延后字段及原因，以及2026-12-02按dataMCP schema按交易日批量取daily/daily_basic方案，见 [Issue #3 执行速度与延后特征](tasks/data_source/minute_history/plans/issue-3-2025-performance-and-deferred-features.md)。逻辑已通过模拟测试；MCP数据请求因40101 token过期未能实测全市场速度，2000年起覆盖尚未验证；年度状态以运行报告为准。
 
 ```text
 docs/
