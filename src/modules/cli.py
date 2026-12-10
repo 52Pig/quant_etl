@@ -6,6 +6,10 @@ from typing import List, Optional
 
 
 TASKS = {
+    "inference-history": (
+        "modules.data_source.inference_history.pipeline",
+        "Align historical daily inference files with the current minute schema.",
+    ),
     "minute-history": (
         "modules.data_source.minute_history.pipeline",
         "Inventory, enrich, convert and verify historical minute ZIP data.",

@@ -6,6 +6,12 @@
 
 ### Added
 
+- Refs #3: document the offline 2000–2025 PIT backfill and inference schema 2, including field types, units, source lineage, checkpoints and validation.
+
+- Refs #3: add a bounded Hermes TDX backfill for 2026 inference files with previous-session turnover inputs and daily publication reports.
+
+- Refs #3: add an offline inference-history migration that maps accepted historical minute files to the current daily inference schema.
+
 - Refs #3: handle overlapping historical name announcements in point-in-time builds and record unresolved name conflicts.
 
 - Refs #3: add offline point-in-time minute prices with an early historical anchor, and move end-of-day data under post_close for historical training.

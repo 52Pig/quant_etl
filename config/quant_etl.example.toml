@@ -3948,3 +3948,17 @@ code = "601607.SH"
 trade_time = "2005-12-29 09:32:00"
 values = ["3.93", "3.94", "3.94", "3.94", "3000.0", "11814.0"]
 reason = "Preserve exact source OHLC envelope anomaly"
+
+
+[tasks.inference_history]
+target_dir = 'D:\tool\dataset\quant_data'
+pit_dir = 'D:\tool\dataset\source_data\quant_data\point-in-time'
+pit_report_dir = 'D:\tool\dataset\source_data\quant_data\reports\minute_history\point-in-time'
+max_runtime_seconds = 86400
+hermes_tdx_script = 'D:\tool\pycharm_workspace\Hermes\etl\2_rt_download_hs_quant_base_from_tdx.py'
+tdx_src = 'D:\tool\easy_tdx\src'
+sector_reference_file = 'D:\tool\dataset\quant_data\hs_quant_base_20261209.json'
+legacy_start_date = '20260722'
+legacy_end_date = '20261209'
+legacy_qfq_anchor_date = '20261126'
+tdx_workers = 8

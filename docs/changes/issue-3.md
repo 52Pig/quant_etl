@@ -1,5 +1,10 @@
 # issue #3 变更记录
 
+## 历史分钟数据交接文档
+
+- [离线回刷](../tasks/data_source/minute_history/offline-backfill.md)覆盖 2000–2025 年输入、缓存、逐年构建、验收、修复和续跑。
+- 补充 [历史 PIT 契约](../tasks/data_source/minute_history/data-contracts.md) 和 [推理 schema 2 字典](../tasks/data_source/inference_history/data-contracts.md)，记录字段含义、类型、单位、精度与时点规则。README 和架构文档已链接到任务入口。
+
 ## 2026-12-08 撤回多余的首笔成交分钟截断
 
 - 逐列复核 2025 年 d 数组未发现分钟数值使用后续分钟或日终数据。先前将未来筛选风险外推为首笔成交截断，属于不必要的额外规则，现已撤回。
@@ -388,3 +393,10 @@ The 2012 build stopped at the 11:30 bar for 000522.SZ on June 1. A full archive 
 - The full 2001 source scan found 18 factor gaps across seven securities, all on 2001-01-02, 2001-09-24, or 2001-10-08. Each source day has one nonzero 09:31 row and 239 zero placeholders. Cached Tushare `daily` and market-wide `adj_factor` responses have no exact rows for these codes. Exact local factor values immediately before and after every gap are equal. Added the 18 locally derived piecewise-constant values, updated prepared and published factor hashes, and recorded every response-cache hash and bracket in `factor-source-repairs.jsonl`. These are explicitly identified as local derivations rather than direct Tushare rows.
 - 2000, 2001, 2002, 2003 and 2004 completed with `full_year_source_pass`. Existing 2005-2013 accepted outputs were checked and remain present. Across 2000-2013, each yearly acceptance report is present and successful.
 - Annual manifests for 2000-2004 record the complete count of source volume floating-point tails normalized across committed prefixes and newly parsed suffixes. A sample audit across 2005, 2006, 2010, 2013, 2017, 2020 and 2025 found no non-cent lot volume values in the first trading-day file checked for each year.
+
+## 推理目录历史文件迁移
+
+- 2026 年旧文件回刷复用 Hermes 的 TDX MAC 分钟行情入口。使用同日因子和首个历史因子重算价格，在线源缺数据时对旧 QFQ 记录按配置锚点重基并记录来源。前一交易日股本用于计算分钟换手，逐日验证后发布。7 月 22 日样例含 5,530 只证券，其中 2,329 只使用旧行情重基。
+
+- `inference-history` 将已验收的历史 PIT 日文件转换为例行推理的 schema 2。逐日核对源文件 SHA-256、证券数和输出读回哈希。旧文件独有的无成交证券以空分钟列表保留。出现有成交但历史源缺少该证券时，保留原日文件并报告失败。
+- 本地已迁移 2024 年 164 个、2025 年 243 个日文件。原有 24 个新版日文件跳过。2026 年 202 个旧日文件缺可直接验收的分钟输入，保留待回刷。

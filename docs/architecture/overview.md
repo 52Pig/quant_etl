@@ -2,6 +2,24 @@
 
 ## 1. 目标与边界
 
+### inference_history
+
+CLI 调用 `inference_history.pipeline.main`。模块以已验收 PIT 日文件和对应年度 manifest 为行情输入，以推理目录内的旧日文件为覆盖核对依据。通过单日校验后，在原路径原子发布 schema 2 JSONL。
+
+```mermaid
+flowchart LR
+  CLI["modules.cli → inference_history.pipeline.main"]
+  ZIP["年度 ZIP、逐股因子、缓存"] --> PIT["minute-history：离线 PIT 构建与验收"]
+  PIT --> MIGRATE["convert：保留 d，投影 i"]
+  CLI --> MIGRATE
+  CLI --> REBUILD["rebuild_legacy_range → _tdx_bars"]
+  INPUT["旧日文件、Hermes TDX MAC、因子与股本"] --> REBUILD
+  MIGRATE --> OUTPUT["原路径发布 schema 2 日文件"]
+  REBUILD --> OUTPUT
+```
+
+实现与运行入口见 [离线 PIT 回刷](../tasks/data_source/minute_history/offline-backfill.md)及 [推理目录运行手册](../tasks/data_source/inference_history/runbook.md)。
+
 ### minute_history 当前实现边界
 
 每日输出与原始归档分离：行情OHLCV读取只读分钟ZIP，复权读取本地历史adj和prepare-factors生成的最新映射；Tushare是daily/daily_basic日线与每日估值、量比、换手率、股本等字段的唯一供应商。daily/daily_basic按交易日一次批量读取并按代码匹配，不逐股票日查询，也不添加接口未声明的limit/offset分页。其余可选增强接口可延后。i.features不承载历史事件/财报/席位列表或缓存索引。完整Tushare归档仍为独立任务。
