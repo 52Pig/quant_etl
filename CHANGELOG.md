@@ -28,6 +28,7 @@
 ### Fixed
 
 - Refs #6：按交易日续跑已发布 PIT 文件的价格回放，保留原始量额、既有元数据及换手率。新增回测读取校验、源异常日过滤和北交所代码归并。
+- Refs #6: repair and validate affected 2000–2025 PIT prices, quarantine nine 600580.SH source-error days, and prevent nonconsecutive or quarantined labels. Expose causal intraday prices and verified pre-session reference features for backtests.
 
 - Refs #6: map legacy Beijing Stock Exchange symbols to their canonical 920 adjustment-factor series in PIT minute builds, track mapping/factor hashes, and quarantine nine fingerprint-verified 600580.SH source-error days. A 2000–2025 adjacent-close audit identified 68 strict consecutive-session moves of at least 50%; historical outputs still require rebuild and annual validation.
 

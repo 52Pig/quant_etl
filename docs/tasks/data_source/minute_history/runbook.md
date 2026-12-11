@@ -130,7 +130,47 @@ Run `python -m modules minute-history repair-daily-indicators --year 2025 --poin
 
 运行 `python -m modules minute-history repair-pit-prices --year 2025 --point-in-time --supervise --config config/quant_etl.toml`。受影响年份为 2025 至 2021、2003 和 2002。同一年只运行一个写任务。任务复用 ZIP、因子及已发布日文件，逐日核验后原子替换，未受影响证券行按原字节复制。中断后使用相同命令续跑。进度和进程记录为 `price-repair-progress.json` 和 `price-repair-execution.json`，检查点为 `price-repair-checkpoint.json`。暂存索引在任务完成后删除。
 
-在同一轮回测中固定年度 manifest。用 `modules.data_source.minute_history.point_in_time.load_backtest_day(path, manifest)` 读取交易日，校验日文件哈希，排除隔离日并按 920 代码合并北交所记录。用交易日历逐日推进，调用 `adjacent_session_returns` 生成相邻交易日的收益。跨越缺日或隔离日的单日标签应留空，滚动价格窗口也须重置。撮合使用原始价、原始量额及当日适用的交易限制。
+在同一轮回测中固定年度 manifest。用 `modules.data_source.minute_history.point_in_time.load_backtest_day(path, manifest)` 读取交易日，校验日文件哈希，排除隔离日并按 920 代码合并北交所记录，映射重复行的分钟数组不一致时拒绝使用。用同一版市场交易日历逐日推进：
+
+~~~python
+from modules.data_source.minute_history.point_in_time import (
+    adjacent_session_returns,
+    intraday_feature_minutes,
+    intraday_reference_features,
+    load_backtest_day,
+    post_close_features_for_next_session,
+    recover_raw_price,
+)
+
+previous = load_backtest_day(previous_path, previous_manifest)
+current = load_backtest_day(current_path, current_manifest)
+
+record = current["000001.SZ"]
+available_minutes = intraday_feature_minutes(record, "20250103103000")
+reference_features = intraday_reference_features(record)
+
+# 收盘后形成的特征只在下一个市场交易日开始前可用。
+features = post_close_features_for_next_session(
+    current, "20250103", "20250106", trading_dates
+)
+
+# 收益标签必须跨连续市场交易日。
+returns = adjacent_session_returns(
+    previous, current, "20250102", "20250103", trading_dates
+)
+
+# 成交模拟使用从 PIT 价格回放出的原始报价。
+raw_close = recover_raw_price(
+    current["000001.SZ"]["i"]["post_close"]["bar_close"],
+    current["000001.SZ"]["i"],
+)
+~~~
+
+盘中特征保留零量额分钟的时间、量额和换手字段。价格用此前最后一笔有成交分钟的收盘价估值，当日还没有成交时价格留空。涨跌按估值序列重算。展示用名称、行业和板块不进入特征。成交撮合单独使用有成交的原始报价参考。分钟收盘后产生的信号从下一根可成交分钟起撮合，零量额分钟和隔离日无法成交。历史涨跌停、临停、费用和可成交规则由回测引擎处理。
+
+交易日历使用本地 Tushare `trade_cal` 的 `is_open=1` 日期。跨缺日、停牌或隔离日时留空单日标签并重置短期滚动窗口。已有持仓可用最后可用价格标记为停牌估值，保留持仓直到出现可交易行情。需要含分红的持仓损益时，撮合使用原始报价，现金及股数变更使用当时生效的公司行动，避免与复权收益重复计入。
+
+价格回放中，若展示用资料快照已更新，验收报告记录发布时与当前的哈希。原 manifest 的依赖哈希保留。严格年度验收仍要求依赖一致。
 
 If PIT parsing leaves a resumable staging directory after dated industry metadata was withheld, run the versioned staging metadata repair before resuming the build. It uses the accepted `basic_metadata_prefetch/YEAR/records.jsonl`, restores dated cached SW membership where available, updates committed output offsets, and preserves each minute array byte-for-byte.
 

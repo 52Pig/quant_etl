@@ -204,6 +204,8 @@ Fields in `i.reference_only_fields` are for display. Exclude those fields and th
 
 ### Point-in-time minute turnover
 
+回测读取接口保留原日文件和 11 列分钟契约。`intraday_feature_minutes` 生成盘中特征视图。零量额分钟的 OHLC 用此前最后有成交分钟的收盘价填充，首笔成交前为 `null`，涨跌按视图内价格重算。这个视图的价格只作特征和估值，撮合独立读取原价和原始量额。`intraday_reference_features` 仅输出盘前已可用的名称、行业或板块字段。`i.post_close` 供下一交易日使用。
+
 For point-in-time output, `d[10]` is `d[5] / i.minute_turnover_reference.float_share`, a percentage rounded half up to four decimal places with the current configuration. The denominator is the immediately preceding trading session's `daily_basic.float_share` in ten-thousand shares. A valid denominator with zero volume yields 0. Missing denominators yield null. `i.minute_turnover_reference` contains the source, trade date, size, lookup code, precision and cache hash. It includes the mapping filename if a BSE code alias was used. The status `estimated_prior_session_float_share` identifies estimates.
 
 ### Daily indicator repair

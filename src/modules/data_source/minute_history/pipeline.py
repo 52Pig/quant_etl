@@ -2556,7 +2556,8 @@ def verify_annual_day(job, code, date, raw, payload, factor, anchor, anchor_date
     return record
 
 
-def validate_year(job, year, target=None, manifest=None, require_basic_metadata=True):
+def validate_year(job, year, target=None, manifest=None, require_basic_metadata=True, *,
+                  allow_reference_drift=False):
     point_in_time = job.c.get('point_in_time', False)
     target = target or job.paths['output_root'] / str(year)
     report_dir = job.reports / str(year)
@@ -2574,6 +2575,10 @@ def validate_year(job, year, target=None, manifest=None, require_basic_metadata=
         raise ValueError('historical adjustment evidence missing')
     missing_basic = {'name': 0, 'industry_name': 0, 'sector_list': 0}
     accepted_metadata_exceptions = {}
+    quarantined_days = set()
+    expected_quarantines = {(rule['code'], rule['trade_date'])
+                            for rule in job.c.get('source_price_quarantines', [])
+                            if rule.get('year') == year}
     for index, (name, expected) in enumerate(sorted(manifest['outputs'].items()), 1):
         job.check()
         path = target / name
@@ -2597,6 +2602,15 @@ def validate_year(job, year, target=None, manifest=None, require_basic_metadata=
                     if not isinstance(info, dict):
                         raise ValueError('annual record is missing its basic info object')
                     code = str(record.get('code') or (symbol + '.' + info.get('market', ''))).upper()
+                    quality = info.get('source_price_quality')
+                    if (code, info.get('trade_date')) in expected_quarantines:
+                        if not isinstance(quality, dict) or quality.get('status') != 'quarantined':
+                            raise ValueError('configured source quarantine is missing: {} {}'.format(
+                                code, info.get('trade_date')))
+                        quarantined_days.add((code, info['trade_date']))
+                    elif quality is not None:
+                        raise ValueError('unconfigured source quarantine in output: {} {}'.format(
+                            code, info.get('trade_date')))
                     exception = metadata_exception_for(job, code, info.get('trade_date', ''))
                     missing_fields = set()
                     if not info.get('name'):
@@ -2640,6 +2654,8 @@ def validate_year(job, year, target=None, manifest=None, require_basic_metadata=
         raise ValueError('annual aggregate coverage differs')
     if require_basic_metadata and any(missing_basic.values()):
         raise ValueError('annual basic metadata incomplete: ' + json.dumps(missing_basic, ensure_ascii=False))
+    if quarantined_days != expected_quarantines:
+        raise ValueError('annual quarantined source-day coverage differs')
     factor_total = len(manifest['factor_hashes'])
     for factor_index, (code, digest) in enumerate(manifest['factor_hashes'].items(), 1):
         job.check()
@@ -2649,10 +2665,18 @@ def validate_year(job, year, target=None, manifest=None, require_basic_metadata=
             save(report_dir / 'progress.json', {'phase': 'validating_factor_hashes', 'pid': os.getpid(),
                 'items_checked': factor_index, 'items_total': factor_total})
     dependency_total = len(manifest['dependencies'])
+    reference_drift = []
+    reference_file = job.c['features'].get('local_metadata_reference_file')
+    reference_path = Path(reference_file).resolve() if reference_file and allow_reference_drift else None
     for dependency_index, evidence in enumerate(manifest['dependencies'], 1):
         job.check()
-        if sha(Path(evidence['path'])) != evidence['sha256']:
-            raise ValueError('annual dependency changed')
+        dependency_path = Path(evidence['path'])
+        current_hash = sha(dependency_path)
+        if current_hash != evidence['sha256']:
+            if not point_in_time or reference_path is None or dependency_path.resolve() != reference_path:
+                raise ValueError('annual dependency changed')
+            reference_drift.append({'path': evidence['path'], 'published_sha256': evidence['sha256'],
+                                    'observed_sha256': current_hash})
         if dependency_index % 25 == 0 or dependency_index == dependency_total:
             save(report_dir / 'progress.json', {'phase': 'validating_dependencies', 'pid': os.getpid(),
                 'items_checked': dependency_index, 'items_total': dependency_total})
@@ -2665,6 +2689,7 @@ def validate_year(job, year, target=None, manifest=None, require_basic_metadata=
             'no_trading_activity_codes': manifest.get('no_trading_activity_codes', {}),
             'source_volume_amount_pass': True, 'output_readback_hashes_pass': True,
             'point_in_time_rules_checked': point_in_time,
+            'reference_only_dependency_drift': reference_drift,
             'basic_metadata_complete': not any(missing_basic.values()),
             'basic_metadata_missing': missing_basic,
             'accepted_basic_metadata_exceptions': accepted_metadata_exceptions,
@@ -4201,9 +4226,14 @@ def repair_pit_prices(job, year):
     result = {'status': 'complete', 'year': year, 'files': len(state['files']),
               'security_days_replayed': sum(f['replaced'] for f in state['files'].values()),
               'quarantined_security_days': [{'code': code, 'date': date} for date, code in sorted(rules)],
-              'pipeline_sha256': PIPELINE_SHA256}
+              'pipeline_sha256': PIPELINE_SHA256,
+              'task_config_sha256': hashlib.sha256(json_text(job.c).encode('utf-8')).hexdigest()}
+    acceptance = validate_year(job, year, target=target, manifest=manifest,
+                               require_basic_metadata=False, allow_reference_drift=True)
     manifest['price_repair'] = result
     save(manifest_path, manifest)
+    acceptance['price_repair'] = result
+    save(report / 'acceptance.json', acceptance)
     database.unlink(missing_ok=True)
     save(progress, result)
     return result

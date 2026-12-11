@@ -6,7 +6,9 @@ from decimal import Decimal
 from pathlib import Path
 
 from modules.data_source.minute_history.point_in_time import (
-    adjacent_session_returns, load_backtest_day, protect_record_metadata,
+    adjacent_session_returns, intraday_feature_minutes, intraday_reference_features,
+    load_backtest_day, minute_prefix,
+    post_close_features_for_next_session, protect_record_metadata, recover_raw_price,
 )
 
 
@@ -15,6 +17,7 @@ class PointInTimeMetadataTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'hs_quant_base_20250103.json'
             def row(code, info):
+                info = dict(info, trade_date='20250103')
                 return {code[:6]: {'code': code, 'i': info, 'd': [['20250103150000', 12]]}}
             alias = {'adjustment_factor_source': 'tushare_canonical_bse',
                      'adjustment_factor_code': '920001.BJ'}
@@ -27,9 +30,59 @@ class PointInTimeMetadataTests(unittest.TestCase):
             records = load_backtest_day(path, manifest)
             self.assertEqual(list(records), ['920001.BJ'])
             self.assertEqual(records['920001.BJ']['code'], '920001.BJ')
+            self.assertEqual(recover_raw_price(Decimal('11'), {
+                'adjustment_basis': 'daily_adj_divided_by_first_adj',
+                'adjustment_basis_uses_future_actions': False,
+                'adjustment_weight': Decimal('1.1'), 'adjustment_offset': Decimal(0)}),
+                Decimal('10'))
+            canonical_only = [row('830001.BJ', alias)]
+            path.write_text(''.join(json.dumps(item) + '\n' for item in canonical_only), encoding='utf-8')
+            manifest['outputs'][path.name]['sha256'] = hashlib.sha256(path.read_bytes()).hexdigest()
+            self.assertIn('920001.BJ', load_backtest_day(path, manifest))
+            first = {'920001.BJ': {'i': {'trade_date':'20250102','post_close': {'bar_close': Decimal('10')}}}}
+            second = {'920001.BJ': {'i': {'trade_date':'20250103','post_close': {'bar_close': Decimal('11')}}}}
+            returns = adjacent_session_returns(first, second, '20250102', '20250103',
+                                               ['20250102', '20250103'])
+            self.assertEqual(returns['920001.BJ'], Decimal('0.1'))
+            row_record = {'i': {'trade_date': '20250103',
+                                'post_close': {'bar_close': Decimal('11')}},
+                          'd': [['20250103093100', Decimal('10')],
+                                ['20250103093200', Decimal('11')]]}
+            self.assertEqual(len(minute_prefix(row_record, '20250103093100')), 1)
+            self.assertEqual(post_close_features_for_next_session(
+                {'920001.BJ': row_record}, '20250103', '20250106',
+                ['20250103', '20250106'])['920001.BJ']['bar_close'], Decimal('11'))
+            with self.assertRaisesRegex(ValueError, 'next session'):
+                post_close_features_for_next_session(
+                    {'920001.BJ': row_record}, '20250103', '20250107',
+                    ['20250103', '20250106', '20250107'])
             with self.assertRaisesRegex(ValueError, 'consecutive'):
-                adjacent_session_returns({}, records, '20241231', '20250103', '20250102')
-            self.assertEqual(adjacent_session_returns({}, records, '20250102', '20250103', '20250102'), {})
+                adjacent_session_returns({}, records, '20241231', '20250103',
+                                         ['20241231', '20250102', '20250103'])
+            with self.assertRaisesRegex(ValueError, 'consecutive'):
+                adjacent_session_returns(first, second, '20250102', '20250104',
+                                         ['20250102', '20250103', '20250104'])
+            self.assertEqual(adjacent_session_returns({}, records, '20250102', '20250103',
+                                                       ['20250102', '20250103']), {})
+
+    def test_intraday_features_do_not_use_zero_trade_source_prices_or_display_metadata(self):
+        record = {'i': {'trade_date': '20030425', 'industry_name': 'display',
+                        'reference_only_fields': ['industry_name'], 'name': 'known',
+                        'name_source': 'tushare.namechange', 'name_as_of_date': '20030101',
+                        'name_available_date': '20030102', 'post_close': {'pe': 100}},
+                  'd': [['20030425110400', 99, 99, 99, 99, 0, 0, 0, 0, 0, 0],
+                        ['20030425110500', 10, 10, 10, 10, 1, 1, 0, 0, 0, None],
+                        ['20030425110600', 10, 11, 11, 10, 0, 0, 1, 10, 1, 0],
+                        ['20030425110700', 11, 11, 11, 11, 1, 1, 0, 0, 0, None]]}
+        prefix = intraday_feature_minutes(record, '20030425110600')
+        self.assertEqual(prefix[0][1:5], [None, None, None, None])
+        self.assertEqual(prefix[2][1:5], [10, 10, 10, 10])
+        self.assertEqual(prefix[2][5:7], [0, 0])
+        extended = intraday_feature_minutes(record, '20030425110700')
+        self.assertEqual(extended[:3], prefix)
+        self.assertEqual(extended[3][8:11], [Decimal('10.0000'), 1, None])
+        self.assertEqual(record['d'][2][2], 11)
+        self.assertEqual(intraday_reference_features(record), {'name': 'known'})
 
     def test_local_and_retrospective_references_are_withheld(self):
         info = {
