@@ -1,10 +1,36 @@
+import hashlib
+import json
+import tempfile
 import unittest
 from decimal import Decimal
+from pathlib import Path
 
-from modules.data_source.minute_history.point_in_time import protect_record_metadata
+from modules.data_source.minute_history.point_in_time import (
+    adjacent_session_returns, load_backtest_day, protect_record_metadata,
+)
 
 
 class PointInTimeMetadataTests(unittest.TestCase):
+    def test_backtest_filters_quarantine_and_resolves_identical_market_aliases(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'hs_quant_base_20250103.json'
+            def row(code, info):
+                return {code[:6]: {'code': code, 'i': info, 'd': [['20250103150000', 12]]}}
+            alias = {'adjustment_factor_source': 'tushare_canonical_bse',
+                     'adjustment_factor_code': '920001.BJ'}
+            rows = [row('600580.SH', {'source_price_quality': {'status': 'quarantined'}}),
+                    row('830001.BJ', alias), row('920001.BJ', alias)]
+            payload = ''.join(json.dumps(item) + '\n' for item in rows).encode()
+            path.write_bytes(payload)
+            manifest = {'adjustment_basis': 'daily_adj_divided_by_first_adj',
+                        'outputs': {path.name: {'sha256': hashlib.sha256(payload).hexdigest()}}}
+            records = load_backtest_day(path, manifest)
+            self.assertEqual(list(records), ['920001.BJ'])
+            self.assertEqual(records['920001.BJ']['code'], '920001.BJ')
+            with self.assertRaisesRegex(ValueError, 'consecutive'):
+                adjacent_session_returns({}, records, '20241231', '20250103', '20250102')
+            self.assertEqual(adjacent_session_returns({}, records, '20250102', '20250103', '20250102'), {})
+
     def test_local_and_retrospective_references_are_withheld(self):
         info = {
             'name': 'Snapshot name',

@@ -3998,6 +3998,217 @@ def source_price_quality(job, code, date, raw):
             'source_sha256': digest}
 
 
+def repair_price_record(job, record, code, date, raw, factor, anchor_date, anchor):
+    """Replay only price fields, preserving previously accepted metadata and turnover."""
+    info = record['i']
+    post = info['post_close']
+    if len(raw) > len(record['d']):
+        extra = len(raw) - len(record['d'])
+        if (any(row[5] or row[6] for row in raw[:extra]) or
+                not (raw[extra][5] or raw[extra][6])):
+            raise ValueError('unverified missing minutes: {} {}'.format(code, date))
+        raw = raw[extra:]
+    with localcontext() as ctx:
+        ctx.prec = job.c['precision']
+        previous = post['pre_close']
+        if previous is not None:
+            previous = quantized(Decimal(previous) / info['adjustment_weight'], 2)
+            if quantized(previous * info['adjustment_weight'],
+                         decimal_places(job, 'price', 4)) != post['pre_close']:
+                raise ValueError('cannot recover verified raw previous close: {} {}'.format(code, date))
+        fresh = legacy_transform_record(job, code, date, raw, factor, anchor,
+            {'daily': {'values': {'pre_close': previous}}}, factor / anchor, Decimal(0))[code[:6]]
+    if len(record['d']) != len(fresh['d']):
+        raise ValueError('source and published minute counts differ: {} {}'.format(code, date))
+    for old, new in zip(record['d'], fresh['d']):
+        if any(old[index] != new[index] for index in (0, 5, 6)):
+            raise ValueError('source and published timestamps or turnover inputs differ: {} {}'.format(code, date))
+        new[10] = old[10]
+    for key in ('bar_open', 'bar_close', 'bar_high', 'bar_low', 'pre_close',
+                'daily_pct_chg', 'amplitude_pct', 'vwap'):
+        post[key] = fresh['i'][key]
+    # Early outputs can contain non-integral floating-point tails in the
+    # daily share total. Recompute the total from the verified minute volume.
+    expected_volume = fresh['i']['daily_volume']
+    if abs(post['daily_volume'] - expected_volume) * 100 > Decimal(
+            job.c.get('source_volume_integer_tolerance', '0')):
+        raise ValueError('material daily volume difference: {} {}'.format(code, date))
+    post['daily_volume'] = expected_volume
+    for key in ('adj_factor', 'adjustment_weight', 'adjustment_offset'):
+        info[key] = fresh['i'][key]
+    info['adjustment_anchor_date'] = anchor_date
+    info['adjustment_anchor_factor'] = fresh['i']['latest_adj_factor']
+    if code.endswith('.BJ'):
+        info['adjustment_factor_code'] = job.factor_source(code)['code']
+        info['adjustment_factor_source'] = 'tushare_canonical_bse'
+    quality = source_price_quality(job, code, date, raw)
+    if quality:
+        info['source_price_quality'] = quality
+    record['d'] = fresh['d']
+    payload = json_text({code[:6]: record})
+    verify_annual_day(job, code, date, raw, payload, factor, anchor, anchor_date)
+    return payload.encode('utf-8') + b'\n'
+
+
+def repair_pit_prices(job, year):
+    """Replay affected ZIP members and publish each verified daily file atomically."""
+    if year not in job.years():
+        raise ValueError('year outside configured scope')
+    target = job.paths['output_root'] / str(year)
+    report = job.reports / str(year)
+    manifest_path = report / 'manifest.json'
+    manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
+    if (manifest['adjustment_basis'] != POINT_IN_TIME_BASIS or
+            manifest['source_arithmetic_checked'] is not True or
+            sha(job.archive(year)) != manifest['source_sha256']):
+        raise ValueError('published annual source evidence differs')
+    outputs = manifest['outputs']
+    if set(outputs) != {p.name for p in target.iterdir()}:
+        raise ValueError('published file coverage differs')
+    rules = {(r['trade_date'], r['code']) for r in job.c.get('source_price_quarantines', [])
+             if r['year'] == year}
+    corrections = {(r['trade_time'][:10].replace('-', ''), r['code'])
+                    for r in job.c.get('source_price_corrections', []) if r['year'] == year}
+    selected_days = rules | corrections
+    codes = {code for code in manifest['factor_hashes'] if code.endswith('.BJ')}
+    if codes and 'canonical_factor_dir' not in job.paths:
+        raise ValueError('canonical BSE factor archive is required')
+    affected = codes | {code for _, code in selected_days}
+    if not affected:
+        return {'status': 'no_changes', 'year': year}
+    state_path = report / 'price-repair-checkpoint.json'
+    progress = report / 'price-repair-progress.json'
+    factor_hashes = {code: job.factor_digest(code) for code in sorted(affected)}
+    signature = hashlib.sha256(json_text(['pit_price_replay_v1', job.c, manifest['source_sha256'],
+                                         factor_hashes]).encode('utf-8')).hexdigest()
+    state = (json.loads(state_path.read_text(encoding='utf-8')) if state_path.exists()
+             else {'signature': signature, 'files': {}, 'pending': None})
+    if state['signature'] != signature:
+        raise ValueError('price repair inputs changed since checkpoint')
+    database = report / 'price-repair-source.sqlite3'
+    with contextlib.closing(sqlite3.connect(database, timeout=2)) as db:
+        db.execute('CREATE TABLE IF NOT EXISTS bars (day TEXT, code TEXT, payload BLOB, PRIMARY KEY(day,code)) WITHOUT ROWID')
+        db.execute('CREATE TABLE IF NOT EXISTS ready (signature TEXT)')
+        ready = db.execute('SELECT signature FROM ready').fetchone()
+        if ready is not None and ready[0] != signature:
+            raise ValueError('price repair source index belongs to another run')
+        series = {code: job.factor_series(code) for code in affected}
+        anchors = {code: first_factor(factors) for code, factors in series.items()}
+        if ready is None:
+            with db, zipfile.ZipFile(job.archive(year)) as archive:
+                source = dict(members(archive))
+                seen = set()
+                for index, code in enumerate(sorted(affected), 1):
+                    job.check()
+                    for date, raw in read_days(job, archive, source[code], year):
+                        if code not in codes and (date, code) not in selected_days:
+                            continue
+                        if date not in series[code] or anchors[code][0] > date:
+                            raise ValueError('missing date or invalid PIT anchor: {} {}'.format(code, date))
+                        if (date, code) in rules:
+                            source_price_quality(job, code, date, raw)
+                        if (date, code) in selected_days:
+                            seen.add((date, code))
+                        encoded = json.dumps([[str(value) for value in row] for row in raw],
+                                             separators=(',', ':')).encode('ascii')
+                        db.execute('INSERT INTO bars VALUES (?,?,?)',
+                                   (date, code, gzip.compress(encoded, compresslevel=1)))
+                    save(progress, {'phase': 'reading_zip', 'pid': os.getpid(), 'year': year,
+                                    'completed': index, 'total': len(affected)})
+                if seen != selected_days:
+                    raise ValueError('could not locate every configured source day')
+                db.execute('INSERT INTO ready VALUES (?)', (signature,))
+        dates = {day for day, in db.execute('SELECT DISTINCT day FROM bars')}
+        if dates - {name[14:22] for name in outputs}:
+            raise ValueError('affected source date missing in published output')
+        for name, entry in sorted(outputs.items()):
+            job.check()
+            date = name[14:22]
+            if date not in dates:
+                continue
+            path = target / name
+            current = sha(path)
+            pending = state['pending']
+            if pending is not None and pending['name'] == name and current == pending['new']:
+                if entry['sha256'] not in (pending['old'], current):
+                    raise ValueError('conflicting price repair manifest: ' + name)
+                entry['sha256'] = current
+                save(manifest_path, manifest)
+                state['files'][name] = pending
+                state['pending'] = None
+                save(state_path, state)
+            if current != entry['sha256']:
+                raise ValueError('daily output hash mismatch: ' + name)
+            if name in state['files']:
+                if state['files'][name]['new'] != current:
+                    raise ValueError('completed price repair output changed: ' + name)
+                continue
+            rows = dict(db.execute('SELECT code,payload FROM bars WHERE day=?', (date,)))
+            if shutil.disk_usage(target).free < job.c['execution']['min_free_bytes'] + path.stat().st_size * 2:
+                raise RuntimeError('insufficient space for daily price repair')
+            temp = report / ('.' + name + '.price.tmp')
+            by_symbol = {code[:6]: code for code in rows}
+            if len(by_symbol) != len(rows):
+                raise ValueError('ambiguous source symbols on ' + date)
+            replaced = count = 0
+            digest = hashlib.sha256()
+            with path.open('rb') as src, temp.open('wb') as dst:
+                for line in src:
+                    count += 1
+                    digest.update(line)
+                    match = by_symbol.get(line[2:8].decode('ascii'))
+                    if match is not None:
+                        wrapped = json.loads(line, parse_float=Decimal)
+                        record = wrapped[match[:6]]
+                        if record['code'] == match:
+                            raw = [[row[0], *map(Decimal, row[1:])]
+                                   for row in json.loads(gzip.decompress(rows.pop(match)))]
+                            anchor_date, anchor = anchors[match]
+                            line = repair_price_record(job, record, match, date, raw, series[match][date],
+                                                       anchor_date, anchor)
+                            replaced += 1
+                    dst.write(line)
+                dst.flush()
+                os.fsync(dst.fileno())
+            if rows or count != entry['security_days'] or digest.hexdigest() != current or sha(path) != current:
+                temp.unlink()
+                raise ValueError('price repair input coverage or hash changed: ' + name)
+            pending = {'name': name, 'old': current, 'new': sha(temp), 'replaced': replaced}
+            state['pending'] = pending
+            save(state_path, state)
+            os.replace(temp, path)
+            if sha(path) != pending['new']:
+                raise ValueError('daily price replacement hash mismatch: ' + name)
+            entry['sha256'] = pending['new']
+            save(manifest_path, manifest)
+            state['files'][name] = pending
+            state['pending'] = None
+            save(state_path, state)
+            save(progress, {'phase': 'publishing', 'pid': os.getpid(), 'year': year,
+                            'completed': len(state['files']), 'total': len(dates)})
+    for code in affected:
+        if job.factor_digest(code) != factor_hashes[code]:
+            raise ValueError('factor changed during price repair: ' + code)
+    manifest['factor_hashes'].update(factor_hashes)
+    sources = manifest.setdefault('factor_sources', {})
+    for code in sorted(affected):
+        source = job.factor_source(code)
+        mapping = source['mapping']
+        sources[code] = {'code': source['code'], 'path': str(source['path']),
+                         'sha256': sha(source['path']),
+                         'mapping': ({'path': str(mapping['path']), 'sha256': mapping['sha256']}
+                                     if mapping else None)}
+    result = {'status': 'complete', 'year': year, 'files': len(state['files']),
+              'security_days_replayed': sum(f['replaced'] for f in state['files'].values()),
+              'quarantined_security_days': [{'code': code, 'date': date} for date, code in sorted(rules)],
+              'pipeline_sha256': PIPELINE_SHA256}
+    manifest['price_repair'] = result
+    save(manifest_path, manifest)
+    database.unlink(missing_ok=True)
+    save(progress, result)
+    return result
+
+
 def legacy_record(job, code, date, raw, factor, anchor, metadata, *, anchor_date=None):
     if anchor_date is not None and anchor_date > date:
         raise ValueError('historical factor anchor is after ' + date)
@@ -4015,7 +4226,7 @@ def legacy_record(job, code, date, raw, factor, anchor, metadata, *, anchor_date
     info = record[code.split('.')[0]]['i']
     if factor_source['code'] != code:
         info['adjustment_factor_code'] = factor_source['code']
-        info['adjustment_factor_source'] = 'tushare_bse_mapping'
+        info['adjustment_factor_source'] = 'tushare_canonical_bse'
     source_quality = source_price_quality(job, code, date, raw)
     if source_quality is not None:
         info['source_price_quality'] = source_quality
@@ -4772,7 +4983,7 @@ def validate_sample(job, year):
 
 def main(argv=None):
     p = argparse.ArgumentParser(prog='quant-etl minute-history')
-    p.add_argument('command', choices=['prepare-factors', 'prepare-year', 'validate-year', 'repair-year-metadata', 'repair-minute-turnover', 'repair-daily-indicators', 'prefetch-basic-metadata', 'inventory', 'features', 'sample', 'validate', 'budget', 'build', 'run'])
+    p.add_argument('command', choices=['prepare-factors', 'prepare-year', 'validate-year', 'repair-year-metadata', 'repair-minute-turnover', 'repair-daily-indicators', 'repair-pit-prices', 'prefetch-basic-metadata', 'inventory', 'features', 'sample', 'validate', 'budget', 'build', 'run'])
     p.add_argument('--config', type=Path, default=Path(__file__).resolve().parents[4] / 'config/quant_etl.toml')
     p.add_argument('--year', type=int)
     p.add_argument('--point-in-time', action='store_true',
@@ -4784,10 +4995,10 @@ def main(argv=None):
     args = p.parse_args(argv)
     job = Job(args.config)
     if args.point_in_time:
-        if args.command not in ('sample', 'validate', 'build', 'validate-year', 'repair-year-metadata', 'repair-minute-turnover', 'repair-daily-indicators'):
+        if args.command not in ('sample', 'validate', 'build', 'validate-year', 'repair-year-metadata', 'repair-minute-turnover', 'repair-daily-indicators', 'repair-pit-prices'):
             p.error('--point-in-time is unavailable for this command')
         job.use_point_in_time()
-    if args.command in ('repair-minute-turnover', 'repair-daily-indicators') and not args.point_in_time:
+    if args.command in ('repair-minute-turnover', 'repair-daily-indicators', 'repair-pit-prices') and not args.point_in_time:
         p.error('repair requires --point-in-time')
     if args.supervise:
         year = args.year or job.c['end_year']
@@ -4801,7 +5012,8 @@ def main(argv=None):
             command.extend(['--year', str(year)])
             execution_path = job.reports / str(year) / (
                 {'repair-minute-turnover': 'turnover-repair-execution.json',
-                 'repair-daily-indicators': 'daily-repair-execution.json'}.get(args.command, 'execution.json'))
+                 'repair-daily-indicators': 'daily-repair-execution.json',
+                 'repair-pit-prices': 'price-repair-execution.json'}.get(args.command, 'execution.json'))
         if args.refresh_sample:
             command.append('--refresh-sample')
         if args.point_in_time:
@@ -4848,6 +5060,8 @@ def main(argv=None):
         result = repair_daily_indicators(job, args.year or job.c['end_year'])
     elif args.command == 'repair-minute-turnover':
         result = repair_minute_turnover(job, args.year or job.c['end_year'])
+    elif args.command == 'repair-pit-prices':
+        result = repair_pit_prices(job, args.year or job.c['end_year'])
     elif args.command == 'repair-year-metadata':
         repair = repair_point_in_time_metadata if args.point_in_time else repair_year_local_metadata
         result = repair(job, args.year or job.c['end_year'])

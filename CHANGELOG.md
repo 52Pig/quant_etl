@@ -27,6 +27,8 @@
 
 ### Fixed
 
+- Refs #6：按交易日续跑已发布 PIT 文件的价格回放，保留原始量额、既有元数据及换手率。新增回测读取校验、源异常日过滤和北交所代码归并。
+
 - Refs #6: map legacy Beijing Stock Exchange symbols to their canonical 920 adjustment-factor series in PIT minute builds, track mapping/factor hashes, and quarantine nine fingerprint-verified 600580.SH source-error days. A 2000–2025 adjacent-close audit identified 68 strict consecutive-session moves of at least 50%; historical outputs still require rebuild and annual validation.
 
 - Refs #6：按精确的证券、时间及原始值匹配，在分钟解析入口修正 600026.SH 的 2003-04-25 11:06 最高价与收盘价，并处理 11:13 的零成交尖点。

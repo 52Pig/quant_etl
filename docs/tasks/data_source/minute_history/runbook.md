@@ -126,6 +126,12 @@ Run `python -m modules minute-history repair-minute-turnover --year 2025 --point
 
 Run `python -m modules minute-history repair-daily-indicators --year 2025 --point-in-time --supervise --config config/quant_etl.toml` after the minute-turnover writer completes for the same year. Yearly progress and missing-value counts are in `daily-repair-progress.json`.
 
+### 已发布 PIT 价格修复和回测读取
+
+运行 `python -m modules minute-history repair-pit-prices --year 2025 --point-in-time --supervise --config config/quant_etl.toml`。受影响年份为 2025 至 2021、2003 和 2002。同一年只运行一个写任务。任务复用 ZIP、因子及已发布日文件，逐日核验后原子替换，未受影响证券行按原字节复制。中断后使用相同命令续跑。进度和进程记录为 `price-repair-progress.json` 和 `price-repair-execution.json`，检查点为 `price-repair-checkpoint.json`。暂存索引在任务完成后删除。
+
+在同一轮回测中固定年度 manifest。用 `modules.data_source.minute_history.point_in_time.load_backtest_day(path, manifest)` 读取交易日，校验日文件哈希，排除隔离日并按 920 代码合并北交所记录。用交易日历逐日推进，调用 `adjacent_session_returns` 生成相邻交易日的收益。跨越缺日或隔离日的单日标签应留空，滚动价格窗口也须重置。撮合使用原始价、原始量额及当日适用的交易限制。
+
 If PIT parsing leaves a resumable staging directory after dated industry metadata was withheld, run the versioned staging metadata repair before resuming the build. It uses the accepted `basic_metadata_prefetch/YEAR/records.jsonl`, restores dated cached SW membership where available, updates committed output offsets, and preserves each minute array byte-for-byte.
 
 2013 ???????? 27 ? 11:30 OHLC ??????? 000522.SZ?000527.SZ?000562.SZ??????????????????????????????????????????????????????????????????????????

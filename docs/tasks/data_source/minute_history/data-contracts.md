@@ -43,7 +43,7 @@
 | `latest_adj_factor` | number | 非 PIT 模式使用的最新锚点因子；PIT 模式改写为 `adjustment_anchor_factor`。无量纲，最多16位小数。 |
 | `adjustment_anchor_date` | string | 锚点日期，`YYYYMMDD`。PIT 模式是本地该证券因子序列的首个日期；非 PIT 模式是配置的统一锚点日期。 |
 | `adjustment_factor_code` | string，可缺省 | 北交所 ZIP 仍使用旧证券代码、而规范因子文件使用 920 代码时，记录实际取因子的 Tushare 证券代码。原始 `code` 不变。 |
-| `adjustment_factor_source` | string，可缺省 | `tushare_bse_mapping` 表示通过本地 `bse_mapping` 将北交所旧代码映射到 920 代码后读取规范历史因子。 |
+| `adjustment_factor_source` | string，可缺省 | `tushare_canonical_bse` 表示读取 920 代码的历史归档因子。旧代码先通过本地 `bse_mapping` 映射。 |
 | `latest_adj_factor_date` | string | 非 PIT 模式最新因子的真实观测日期；因退市或数据范围可能早于配置锚点日。PIT 模式不使用该字段。 |
 | `latest_adj_factor_source` | string | 非 PIT 模式最新因子的来源标识，区分锚点快照与同代码历史末条回退。PIT 模式不使用该字段。 |
 | `metadata_source` | string | 每日指标来源：`tushare.daily_basic`或`unavailable`。 |
