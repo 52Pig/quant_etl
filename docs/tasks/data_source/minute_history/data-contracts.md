@@ -33,17 +33,17 @@
 | `schema_version` | integer | 行情与单位契约版本，当前为3。 |
 | `feature_frequency` | string | 日级特征频率，固定为 `daily`。 |
 | `feature_cutoff` | string | 特征可用时间界限，固定为 `after_close`。日终值不可当作同日盘中已知输入。 |
-| `front_adjusted` | boolean | `d`及 `bar_*` 价格是否按统一锚点前复权；当前为true。 |
+| `front_adjusted` | boolean | 是否以前复权方式统一锚定最新因子。PIT 模式固定为 `false`；非 PIT 模式固定为 `true`。 |
 | `units` | object | 单位字典：`price=CNY`、`minute_volume=lot_100_shares`、`minute_amount=CNY_10000`、`daily_volume=lot_100_shares`、`daily_amount=CNY_10000`、`market_value=CNY_100000000`、`share_capital=shares_10000`、`turnover=percent`。 |
-| `adjustment_basis` | string | 复权方法标识，固定为 `daily_adj_divided_by_latest_adj`。 |
-| `adjustment_basis_uses_future_actions` | boolean | 标记复权价格是否使用交易日之后的公司行为。当前固定最新因子锚点为`true`，该价格只能用于复权行情展示或标签构造，不能直接作为同日可用训练特征。 |
-| `adjustment_weight` | number | 当日历史因子除以该证券最新锚点因子，无量纲，最多16位小数。 |
+| `adjustment_basis` | string | 复权方法标识。PIT 模式为 `daily_adj_divided_by_first_adj`；非 PIT 模式为 `daily_adj_divided_by_latest_adj`。 |
+| `adjustment_basis_uses_future_actions` | boolean | 是否因最新因子锚点而把交易日之后的公司行为带入历史价格。PIT 模式为 `false`；非 PIT 模式为 `true`。 |
+| `adjustment_weight` | number | 价格乘数。PIT 模式为当日因子除以该证券首个历史因子；非 PIT 模式为当日因子除以最新锚点因子。无量纲，最多16位小数。 |
 | `adjustment_offset` | number | 仿射平移量，单位元；因子比值方法固定为0。 |
 | `adj_factor` | number | 当日历史复权因子，无量纲，最多16位小数。 |
-| `latest_adj_factor` | number | 统一复权锚点使用的最新因子，无量纲，最多16位小数。 |
-| `adjustment_anchor_date` | string | 配置的统一锚点日期，`YYYYMMDD`。 |
-| `latest_adj_factor_date` | string | 该证券最新因子的真实观测日期；因退市或数据范围可能早于锚点日。 |
-| `latest_adj_factor_source` | string | 最新因子来源标识，区分锚点快照与同代码历史末条回退。 |
+| `latest_adj_factor` | number | 非 PIT 模式使用的最新锚点因子；PIT 模式改写为 `adjustment_anchor_factor`。无量纲，最多16位小数。 |
+| `adjustment_anchor_date` | string | 锚点日期，`YYYYMMDD`。PIT 模式是本地该证券因子序列的首个日期；非 PIT 模式是配置的统一锚点日期。 |
+| `latest_adj_factor_date` | string | 非 PIT 模式最新因子的真实观测日期；因退市或数据范围可能早于配置锚点日。PIT 模式不使用该字段。 |
+| `latest_adj_factor_source` | string | 非 PIT 模式最新因子的来源标识，区分锚点快照与同代码历史末条回退。PIT 模式不使用该字段。 |
 | `metadata_source` | string | 每日指标来源：`tushare.daily_basic`或`unavailable`。 |
 | `metadata_as_of_date` | string/null | 指标实际对应日期；只有与`trade_date`相同的日指标可关联。 |
 | `daily_basic_available` | boolean | 同日Tushare `daily_basic`证券记录是否可用；为true不代表其中每个字段非null。 |
@@ -169,11 +169,17 @@ The default rule is to require an exact dated factor row. A local carry-forward 
 
 ## 时点模式
 
-JSONL 保留代码键和 i/d/code/name，d 仍为 11 列。分钟 OHLC、价差与日汇总价格使用原价 × 当日复权因子 ÷ 证券本地序列首个历史因子。i.adjustment_anchor_date 与 i.adjustment_anchor_factor 记录锚点日期和值，i.adjustment_weight 用于反推原价。i.front_adjusted 为 false，i.adjustment_basis 为 daily_adj_divided_by_first_adj。
+PIT 模式保留原 `i/d/code/name` 结构，`d` 仍为 11 列。分钟 OHLC、日汇总 OHLC、前收和 VWAP 的价格使用以下公式：
+
+```text
+PIT价格(t) = 原始价格(t) × adj_factor(t) ÷ adj_factor(t₀)
+```
+
+`t₀` 是本地该证券有效因子序列的首个日期，且必须不晚于交易日 `t`。因此 PIT 使用首因子锚定的因子比例，属于后复权式的逐日累积口径；它不使用最新因子锚点。`d` 中的成交量和成交额保持原始量额口径，不做复权。对应元数据为 `front_adjusted=false`、`adjustment_basis=daily_adj_divided_by_first_adj`、`adjustment_basis_uses_future_actions=false`。这描述的是本项目公式，不保证与同花顺等供应商的后复权序列完全一致。
 
 i.post_close 保留当日完整 OHLC、前收、涨幅、振幅、VWAP、成交量额和 Tushare 每日指标及覆盖状态。上文的日行情、估值、换手率、量比、股本、市值、`daily_basic_coverage`、`daily_basic_available`、`turnover_source`、`metadata_source`、`tushare_status`、`features` 和 `features_schema_version` 均按各自原有类型、单位和精度移入该对象。盘中特征按交易日仅关联此前已可用的 `post_close`。前一交易日股本可用时计算分钟换手，缺分母时写 null。
 
-名称要求生效日期和早于交易日的公开日期。行业和板块缺少可用时间证据时留空，i.point_in_time_reference_withheld 列出这些字段。i.provider_revision_history_verified 为 false，表示供应商未提供历史修订版本证据。
+名称要求生效日期和早于交易日的公开日期。行业和板块缺少可用时间证据时留空，`i.point_in_time_reference_withheld` 列出这些字段。`i.provider_revision_history_verified` 为 false，表示供应商未提供历史修订版本证据；PIT 复权公式不读取未来交易日因子，但当前保存的历史因子若被供应商追溯修订，仍不等同于当时版本快照。2026-12-11 全量价格跳变审计与未修复异常见[审计记录](price-jump-audit-20261211.md)。
 
 | 时点模式字段 | 类型 | 说明 |
 | --- | --- | --- |

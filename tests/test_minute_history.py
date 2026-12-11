@@ -1711,6 +1711,38 @@ class MinuteHistoryTests(unittest.TestCase):
                         with self.assertRaisesRegex(ValueError, 'invalid OHLC envelope'):
                             list(days)
 
+    def test_exact_source_price_correction_replays_before_adjustment(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            job = self.job(root)
+            job.c['source_price_corrections'] = [{
+                'year': 2003, 'code': '600026.SH', 'trade_time': '2003-04-25 11:06:00',
+                'values': ['5.63', '8.63', '5.63', '8.63', '0', '0'],
+                'replacement_ohlc': ['5.63', '5.66', '5.63', '5.66'],
+            }]
+            archive_path = root / '2003.zip'
+            source = ('trade_time,open,high,low,close,vol,amount\n'
+                      '2003-04-25 11:05:00,5.63,5.65,5.63,5.65,14500,81864\n'
+                      '2003-04-25 11:06:00,5.63,8.63,5.63,8.63,0,0\n'
+                      '2003-04-25 11:07:00,5.64,5.66,5.64,5.66,44400,250815\n')
+            member = '2003/600026.SH.csv'
+            with zipfile.ZipFile(archive_path, 'w') as archive:
+                archive.writestr(member, source)
+            with zipfile.ZipFile(archive_path) as archive:
+                [(day, rows)] = list(read_days(job, archive, archive.getinfo(member), 2003))
+            self.assertEqual(rows[1], ['11:06', Decimal('5.63'), Decimal('5.66'),
+                                      Decimal('5.63'), Decimal('5.66'), Decimal(0), Decimal(0)])
+            record = legacy_transform_record(job, '600026.SH', day, rows, Decimal(1), Decimal(1),
+                {'daily': {'values': {'pre_close': None}}}, Decimal(1), Decimal(0))['600026']
+            self.assertEqual(record['i']['bar_high'], Decimal('5.66'))
+            self.assertEqual(record['d'][1][2], Decimal('5.66'))
+            self.assertEqual(record['d'][2][9], Decimal(0))
+            with zipfile.ZipFile(archive_path, 'w') as archive:
+                archive.writestr(member, source.replace('8.63', '8.62'))
+            with zipfile.ZipFile(archive_path) as archive:
+                with self.assertRaisesRegex(ValueError, 'correction no longer matches'):
+                    list(read_days(job, archive, archive.getinfo(member), 2003))
+
     def test_negative_source_amount_requires_exact_numeric_exception(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

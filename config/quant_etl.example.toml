@@ -1891,6 +1891,22 @@ trade_time = "2009-02-11 11:30:00"
 values = ["13.79", "13.8", "13.79", "13.84", "8600.0", "118637.0"]
 reason = "Preserve exact source OHLC envelope anomaly"
 
+[[tasks.minute_history.source_price_corrections]]
+year = 2003
+code = "600026.SH"
+trade_time = "2003-04-25 11:06:00"
+values = ["5.63", "8.63", "5.63", "8.63", "0", "0"]
+replacement_ohlc = ["5.63", "5.66", "5.63", "5.66"]
+reason = "Issue #6: operator-approved correction of the zero-trade high and close"
+
+[[tasks.minute_history.source_price_corrections]]
+year = 2003
+code = "600026.SH"
+trade_time = "2003-04-25 11:13:00"
+values = ["6.66", "6.66", "6.66", "6.66", "0", "0"]
+replacement_ohlc = ["5.66", "5.66", "5.66", "5.66"]
+reason = "Issue #6: zero-trade spike above independent daily high; carry the last traded close at 11:12"
+
 [[tasks.minute_history.source_numeric_exceptions]]
 year = 2003
 code = "600350.SH"
