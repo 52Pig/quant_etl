@@ -505,10 +505,36 @@ def inventory(job):
     return {'status': result['status'], 'years': len(years), 'unresolved_security_years': len(gaps), 'report': str(job.reports / 'inventory.json')}
 
 
+def source_price_corrections(job, code, year):
+    corrections = {}
+    for rule in job.c.get('source_price_corrections', []):
+        if rule['year'] != year or rule['code'] != code:
+            continue
+        timestamp = rule['trade_time']
+        if timestamp in corrections:
+            raise ValueError('duplicate source price correction: {} {}'.format(code, timestamp))
+        corrections[timestamp] = rule
+    return corrections
+
+
+def corrected_source_prices(row, rule):
+    actual = [Decimal(row[field]) for field in FIELDS]
+    expected = [Decimal(value) for value in rule['values']]
+    prices = [number(value, positive=True) for value in rule['replacement_ohlc']]
+    if actual != expected:
+        raise ValueError('source price correction no longer matches: {} {}'.format(
+            rule['code'], rule['trade_time']))
+    if len(prices) != 4 or not (prices[2] <= min(prices[0], prices[3]) <=
+                                max(prices[0], prices[3]) <= prices[1]):
+        raise ValueError('invalid replacement OHLC: {} {}'.format(rule['code'], rule['trade_time']))
+    return dict(row, **dict(zip(FIELDS[:4], map(str, prices))))
+
+
 def read_days(job, archive, member, year):
     """Read full members to EOF for ZIP CRC; never invent or reorder source rows."""
     code = Path(member.filename).stem.upper()
     blank_dates = set(job.c.get('source_blank_days', {}).get(code, []))
+    corrections = source_price_corrections(job, code, year)
     blank_rows = 0
 
     def check_blank_day():
@@ -549,6 +575,8 @@ def read_days(job, archive, member, year):
             if date in blank_dates and all(item[f] == '' for f in FIELDS):
                 blank_rows += 1
                 continue
+            if corrections and item['trade_time'] in corrections:
+                item = corrected_source_prices(item, corrections[item['trade_time']])
             raw_values = [item[f] for f in FIELDS]
             numeric_exception = any(
                 exception.get('year') == year and exception.get('code') == code and
@@ -4464,10 +4492,13 @@ def validate_sample(job, year):
                 with job.paths['anchor_file'].open(encoding=job.c['anchor_encoding'], newline='') as anchor_file:
                     anchor = next(Decimal(r['adj_factor']) for r in csv.DictReader(anchor_file) if r['code'] == code)
             source_days = {d: [] for d in selected}
+            corrections = source_price_corrections(job, code, year)
             with archive.open(member) as raw, io.TextIOWrapper(raw, encoding=job.c['source_encoding'], newline='') as source:
                 for row in csv.DictReader(source):
                     date = row['trade_time'][:10].replace('-', '')
                     if date in selected:
+                        if row['trade_time'] in corrections:
+                            row = corrected_source_prices(row, corrections[row['trade_time']])
                         source_days[date].append(row)
             for date in sorted(selected):
                 rec = output[(code, date)]

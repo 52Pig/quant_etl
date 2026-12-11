@@ -27,6 +27,8 @@
 
 ### Fixed
 
+- Refs #6：按精确的证券、时间及原始值匹配，在分钟解析入口修正 600026.SH 的 2003-04-25 11:06 最高价与收盘价，并处理 11:13 的零成交尖点。
+
 - Refs #3: revert first-observed-trade minute truncation and preserve every source minute on active days.
 
 
