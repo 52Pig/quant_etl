@@ -244,6 +244,7 @@ class Job:
         self.started = time.monotonic()
         self.api_unavailable_until = {}
         self.paths = {k: Path(v) for k, v in self.c['paths'].items()}
+        self._bse_factor_aliases = None
         self.reports = self.paths['report_dir']
         if not (2000 <= self.c['start_year'] <= self.c['end_year'] <= 9999):
             raise ValueError('invalid year range')
@@ -321,16 +322,78 @@ class Job:
             raise ValueError('empty anchor')
         return values
 
+    def bse_factor_aliases(self):
+        if getattr(self, '_bse_factor_aliases', None) is not None:
+            return self._bse_factor_aliases
+        mappings = {}
+        annual_cache = self.paths.get('annual_cache_dir')
+        if annual_cache is not None:
+            cache_dir = annual_cache / 'bse_mapping'
+            for path in sorted(cache_dir.glob('*.json.gz')):
+                self.check()
+                with gzip.open(path, 'rt', encoding='utf-8') as source:
+                    wrapped = json.load(source)
+                for row in api_rows(wrapped):
+                    old, new = row.get('o_code'), row.get('n_code')
+                    if (not isinstance(old, str) or not old.endswith('.BJ') or
+                            old.startswith('920') or not isinstance(new, str) or
+                            not re.fullmatch(r'920[0-9]{3}\.BJ', new)):
+                        continue
+                    prior = mappings.get(old)
+                    if prior is not None and prior['code'] != new:
+                        raise ValueError('ambiguous BSE factor alias: ' + old)
+                    if prior is None:
+                        mappings[old] = {'code': new, 'path': path, 'sha256': sha(path)}
+        self._bse_factor_aliases = mappings
+        return mappings
+
+    def factor_source(self, code):
+        local_path = self.paths['factor_dir'] / (code + '.csv')
+        if not self.c.get('point_in_time') or not code.endswith('.BJ'):
+            return {'code': code, 'path': local_path, 'mapping': None}
+        canonical_dir = self.paths.get('canonical_factor_dir')
+        if canonical_dir is None:
+            return {'code': code, 'path': local_path, 'mapping': None}
+        alias = None
+        if code.startswith('920'):
+            alias = {'code': code, 'path': None, 'sha256': None}
+        else:
+            alias = self.bse_factor_aliases().get(code)
+        if alias is None:
+            raise ValueError('missing BSE factor alias: ' + code)
+        path = canonical_dir / (alias['code'] + '.csv')
+        if not path.is_file():
+            raise FileNotFoundError('mapped Tushare PIT factor file missing: ' + str(path))
+        return {'code': alias['code'], 'path': path, 'mapping': alias if alias['path'] else None}
+
+    def factor_path(self, code):
+        return self.factor_source(code)['path']
+
+    def factor_digest(self, code):
+        source = self.factor_source(code)
+        digest = sha(source['path'])
+        mapping = source['mapping']
+        if mapping is None:
+            return digest
+        identity = {'source_code': code, 'mapped_code': source['code'],
+                    'factor_path': str(source['path']), 'factor_sha256': digest,
+                    'mapping_path': str(mapping['path']),
+                    'mapping_sha256': mapping['sha256']}
+        return hashlib.sha256(json_text(identity).encode('utf-8')).hexdigest()
+
     def factor_series(self, code):
         values = {}
-        path = self.paths['factor_dir'] / (code + '.csv')
+        source = self.factor_source(code)
+        path = source['path']
+        storage_code = source['code']
         manifest = getattr(self, 'prepared_factor_manifest', None)
-        if manifest is not None and (code not in manifest['codes'] or
-                sha(path) != manifest['codes'][code]['history_sha256']):
+        if (not self.c.get('point_in_time') and manifest is not None and
+                (code not in manifest['codes'] or
+                 sha(path) != manifest['codes'][code]['history_sha256'])):
             raise ValueError('history changed after prepare-factors: ' + code)
         with path.open(encoding='utf-8-sig', newline='') as source:
             for row in csv.DictReader(source):
-                if row['code'] != code:
+                if row['code'] != storage_code:
                     raise ValueError('factor file code mismatch')
                 date = row['date']
                 if date in values:
@@ -478,7 +541,7 @@ def inventory(job):
                 missing = []
                 if code not in anchors:
                     missing.append('missing_anchor')
-                if not (job.paths['factor_dir'] / (code + '.csv')).is_file():
+                if not (job.factor_path(code)).is_file():
                     missing.append('missing_history')
                 if missing and not reason:
                     gaps.append({'year': year, 'code': code, 'reasons': missing})
@@ -787,6 +850,9 @@ def refresh_later_year_factor_hashes(job, active_year, code, date, digest):
 
 def repair_missing_factor(job, active_year, code, date):
     """Backfill one exact missing daily factor from a cached market-wide Tushare response."""
+    if (job.c.get('point_in_time') and code.endswith('.BJ') and
+            job.paths.get('canonical_factor_dir') is not None):
+        raise ValueError('canonical BSE factor archive missing exact date: {} {}'.format(code, date))
     date_cache = getattr(job, 'adj_factor_by_date', {})
     if date not in date_cache:
         wrapped, cache_path = api_request(job, 'adj_factor', {'trade_date': date})
@@ -808,10 +874,14 @@ def repair_missing_factor(job, active_year, code, date):
         job.adj_factor_by_date = date_cache
         date_cache[date] = (indexed, cache_path)
     indexed, cache_path = date_cache[date]
-    if code not in indexed:
-        raise ValueError('Tushare adj_factor has no exact source row: {} {}'.format(code, date))
-    factor = indexed[code]
-    factor_path = job.paths['factor_dir'] / (code + '.csv')
+    factor_source = (job.factor_source(code) if hasattr(job, 'factor_source') else
+                     {'code': code, 'path': job.paths['factor_dir'] / (code + '.csv'),
+                      'mapping': None})
+    provider_code = factor_source['code']
+    if provider_code not in indexed:
+        raise ValueError('Tushare adj_factor has no exact source row: {} {}'.format(provider_code, date))
+    factor = indexed[provider_code]
+    factor_path = factor_source['path']
     manifest = getattr(job, 'prepared_factor_manifest', None)
     if manifest is not None and code not in manifest['codes']:
         raise ValueError('repaired factor code missing from prepared factor manifest: ' + code)
@@ -827,12 +897,12 @@ def repair_missing_factor(job, active_year, code, date):
     with factor_path.open(encoding='utf-8-sig', newline='') as source:
         reader = csv.DictReader(source)
         fields, rows = reader.fieldnames, list(reader)
-    if fields != ['code', 'date', 'adj_factor'] or any(row.get('code') != code for row in rows):
-        raise ValueError('unexpected historical factor CSV schema/code: ' + code)
+    if fields != ['code', 'date', 'adj_factor'] or any(row.get('code') != provider_code for row in rows):
+        raise ValueError('unexpected historical factor CSV schema/code: ' + provider_code)
     existing = [row for row in rows if row.get('date') == date]
     if existing:
         raise ValueError('factor changed while repairing exact missing date: {} {}'.format(code, date))
-    rows.append({'code': code, 'date': date, 'adj_factor': str(factor)})
+    rows.append({'code': provider_code, 'date': date, 'adj_factor': str(factor)})
     rows.sort(key=lambda row: row['date'])
     temp = factor_path.with_name('.' + factor_path.name + '.adj-factor.tmp')
     try:
@@ -851,14 +921,16 @@ def repair_missing_factor(job, active_year, code, date):
     if manifest is not None:
         manifest['codes'][code]['history_sha256'] = sha(factor_path)
         save(job.paths['latest_factor_file'].with_suffix('.manifest.json'), manifest)
-    refreshed_years = refresh_later_year_factor_hashes(job, active_year, code, date, sha(factor_path))
+    refreshed_years = refresh_later_year_factor_hashes(
+        job, active_year, code, date, job.factor_digest(code))
     cache_hash = sha(cache_path)
     provider = getattr(job, 'annual_metadata', None)
     if provider is not None:
         provider.dependencies[str(cache_path)] = {'path': str(cache_path), 'sha256': cache_hash}
     audit_path = job.reports / str(active_year) / 'adj-factor-auto-repairs.jsonl'
     audit_path.parent.mkdir(parents=True, exist_ok=True)
-    audit = {'year': active_year, 'code': code, 'trade_date': date, 'adj_factor': str(factor),
+    audit = {'year': active_year, 'code': code, 'provider_code': provider_code,
+             'trade_date': date, 'adj_factor': str(factor),
              'source': 'tushare.adj_factor', 'cache_path': str(cache_path),
              'cache_sha256': cache_hash, 'factor_path': str(factor_path),
              'factor_sha256_before': old_hash, 'factor_sha256_after': sha(factor_path),
@@ -2484,7 +2556,8 @@ def verify_annual_day(job, code, date, raw, payload, factor, anchor, anchor_date
     return record
 
 
-def validate_year(job, year, target=None, manifest=None, require_basic_metadata=True):
+def validate_year(job, year, target=None, manifest=None, require_basic_metadata=True, *,
+                  allow_reference_drift=False):
     point_in_time = job.c.get('point_in_time', False)
     target = target or job.paths['output_root'] / str(year)
     report_dir = job.reports / str(year)
@@ -2502,6 +2575,10 @@ def validate_year(job, year, target=None, manifest=None, require_basic_metadata=
         raise ValueError('historical adjustment evidence missing')
     missing_basic = {'name': 0, 'industry_name': 0, 'sector_list': 0}
     accepted_metadata_exceptions = {}
+    quarantined_days = set()
+    expected_quarantines = {(rule['code'], rule['trade_date'])
+                            for rule in job.c.get('source_price_quarantines', [])
+                            if rule.get('year') == year}
     for index, (name, expected) in enumerate(sorted(manifest['outputs'].items()), 1):
         job.check()
         path = target / name
@@ -2525,6 +2602,15 @@ def validate_year(job, year, target=None, manifest=None, require_basic_metadata=
                     if not isinstance(info, dict):
                         raise ValueError('annual record is missing its basic info object')
                     code = str(record.get('code') or (symbol + '.' + info.get('market', ''))).upper()
+                    quality = info.get('source_price_quality')
+                    if (code, info.get('trade_date')) in expected_quarantines:
+                        if not isinstance(quality, dict) or quality.get('status') != 'quarantined':
+                            raise ValueError('configured source quarantine is missing: {} {}'.format(
+                                code, info.get('trade_date')))
+                        quarantined_days.add((code, info['trade_date']))
+                    elif quality is not None:
+                        raise ValueError('unconfigured source quarantine in output: {} {}'.format(
+                            code, info.get('trade_date')))
                     exception = metadata_exception_for(job, code, info.get('trade_date', ''))
                     missing_fields = set()
                     if not info.get('name'):
@@ -2568,19 +2654,29 @@ def validate_year(job, year, target=None, manifest=None, require_basic_metadata=
         raise ValueError('annual aggregate coverage differs')
     if require_basic_metadata and any(missing_basic.values()):
         raise ValueError('annual basic metadata incomplete: ' + json.dumps(missing_basic, ensure_ascii=False))
+    if quarantined_days != expected_quarantines:
+        raise ValueError('annual quarantined source-day coverage differs')
     factor_total = len(manifest['factor_hashes'])
     for factor_index, (code, digest) in enumerate(manifest['factor_hashes'].items(), 1):
         job.check()
-        if sha(job.paths['factor_dir'] / (code + '.csv')) != digest:
+        if job.factor_digest(code) != digest:
             raise ValueError('annual historical factors changed')
         if factor_index % 500 == 0 or factor_index == factor_total:
             save(report_dir / 'progress.json', {'phase': 'validating_factor_hashes', 'pid': os.getpid(),
                 'items_checked': factor_index, 'items_total': factor_total})
     dependency_total = len(manifest['dependencies'])
+    reference_drift = []
+    reference_file = job.c['features'].get('local_metadata_reference_file')
+    reference_path = Path(reference_file).resolve() if reference_file and allow_reference_drift else None
     for dependency_index, evidence in enumerate(manifest['dependencies'], 1):
         job.check()
-        if sha(Path(evidence['path'])) != evidence['sha256']:
-            raise ValueError('annual dependency changed')
+        dependency_path = Path(evidence['path'])
+        current_hash = sha(dependency_path)
+        if current_hash != evidence['sha256']:
+            if not point_in_time or reference_path is None or dependency_path.resolve() != reference_path:
+                raise ValueError('annual dependency changed')
+            reference_drift.append({'path': evidence['path'], 'published_sha256': evidence['sha256'],
+                                    'observed_sha256': current_hash})
         if dependency_index % 25 == 0 or dependency_index == dependency_total:
             save(report_dir / 'progress.json', {'phase': 'validating_dependencies', 'pid': os.getpid(),
                 'items_checked': dependency_index, 'items_total': dependency_total})
@@ -2593,6 +2689,7 @@ def validate_year(job, year, target=None, manifest=None, require_basic_metadata=
             'no_trading_activity_codes': manifest.get('no_trading_activity_codes', {}),
             'source_volume_amount_pass': True, 'output_readback_hashes_pass': True,
             'point_in_time_rules_checked': point_in_time,
+            'reference_only_dependency_drift': reference_drift,
             'basic_metadata_complete': not any(missing_basic.values()),
             'basic_metadata_missing': missing_basic,
             'accepted_basic_metadata_exceptions': accepted_metadata_exceptions,
@@ -3473,7 +3570,7 @@ def build_resume_signature(job, year, metadata_manifest, sample_acceptance):
 
 
 def restore_build_checkpoint(stage, checkpoint_path, signature, entries, report_dir, factor_dir=None,
-                             core_signature=None):
+                             core_signature=None, factor_digest=None):
     if stage.exists() != checkpoint_path.is_file():
         raise RuntimeError('annual staging and checkpoint must both exist or both be absent')
     if not stage.exists():
@@ -3490,8 +3587,9 @@ def restore_build_checkpoint(stage, checkpoint_path, signature, entries, report_
         if set(factor_hashes) != set(completed):
             raise ValueError('annual checkpoint factor hashes do not match its committed securities')
         for code, digest in factor_hashes.items():
-            factor_path = factor_dir / (code + '.csv')
-            if not factor_path.is_file() or sha(factor_path) != digest:
+            actual = (factor_digest(code) if factor_digest is not None else
+                      sha(factor_dir / (code + '.csv')))
+            if actual != digest:
                 raise ValueError('committed security factor changed; preserve checkpoint and rebuild: ' + code)
     if checkpoint.get('signature') != signature:
         migration_path = report_dir / 'build-resume-signature-migration.json'
@@ -3619,7 +3717,7 @@ def build_year(job, year):
         excluded_codes = {code: job.c['exclusions'][code] for code, _ in source_entries
                           if code in job.c.get('exclusions', {})}
         missing = [c for c, _ in entries if (not point_in_time and c not in anchors) or
-                   not (job.paths['factor_dir'] / (c + '.csv')).is_file()]
+                   not (job.factor_path(c)).is_file()]
         if missing:
             save(job.reports / str(year) / 'missing_factors.json', missing)
             raise ValueError('annual factors missing for {} source securities'.format(len(missing)))
@@ -3660,7 +3758,8 @@ def build_year(job, year):
     resume_core_signature = build_resume_core_signature(job, year, metadata_manifest)
     resume_signature = build_resume_signature(job, year, metadata_manifest, sample_acceptance)
     checkpoint = restore_build_checkpoint(stage, checkpoint_path, resume_signature, entries,
-                                          report_dir, job.paths['factor_dir'], resume_core_signature)
+                                          report_dir, job.paths['factor_dir'], resume_core_signature,
+                                          factor_digest=job.factor_digest)
     completed_codes = list(checkpoint.get('completed_codes', [])) if checkpoint else []
     completed_set = set(completed_codes)
     stock_stats = list(checkpoint.get('stock_stats', [])) if checkpoint else []
@@ -3726,14 +3825,19 @@ def build_year(job, year):
                 job.check()
                 factors = job.factor_series(code)
                 point_anchor = first_factor(factors) if point_in_time else None
-                factor_hashes[code] = sha(job.paths['factor_dir'] / (code + '.csv'))
+                factor_hashes[code] = job.factor_digest(code)
+                factor_source = job.factor_source(code)
+                if factor_source['mapping'] is not None:
+                    mapping = factor_source['mapping']
+                    provider.dependencies[str(mapping['path'])] = {
+                        'path': str(mapping['path']), 'sha256': mapping['sha256']}
                 stock_days = stock_minutes = 0
                 for date, raw in read_days(job, archive, member, year):
                     if date not in calendar:
                         raise ValueError('source date missing from verified trading calendar: {} {}'.format(code, date))
                     if date not in factors:
                         factors[date] = repair_missing_factor(job, year, code, date)
-                        factor_hashes[code] = sha(job.paths['factor_dir'] / (code + '.csv'))
+                        factor_hashes[code] = job.factor_digest(code)
                     metadata, _ = daily_metadata(job, code, date)
                     gaps = [(api, status) for api, status in metadata.get('tushare_status', {}).items()
                             if status != 'available']
@@ -3862,6 +3966,14 @@ def build_year(job, year):
                 'max_abs_delta_shares': job.source_volume_normalization['max_abs_delta_shares'],
                 'tolerance_shares': Decimal(str(job.c.get('source_volume_integer_tolerance', '0')))},
             'adjustment_basis': POINT_IN_TIME_BASIS if point_in_time else 'daily_adj_divided_by_latest_adj',
+            'factor_sources': {code: {
+                'code': job.factor_source(code)['code'],
+                'path': str(job.factor_path(code)),
+                'sha256': sha(job.factor_path(code)),
+                'mapping': ({'path': str(job.factor_source(code)['mapping']['path']),
+                             'sha256': job.factor_source(code)['mapping']['sha256']}
+                            if job.factor_source(code)['mapping'] is not None else None)}
+                for code in factor_hashes},
             'outputs': {name: {'sha256': state['hash'].hexdigest(),
                        'security_days': state['security_days'], 'minutes': state['minutes']}
                         for name, state in outputs.items()}, 'factor_hashes': factor_hashes,
@@ -3887,6 +3999,246 @@ def build_year(job, year):
 
 
 
+def source_price_quality(job, code, date, raw):
+    rules = [rule for rule in job.c.get('source_price_quarantines', [])
+             if rule.get('year') == int(date[:4]) and rule.get('code') == code and
+             rule.get('trade_date') == date]
+    if len(rules) > 1:
+        raise ValueError('duplicate source price quarantine: {} {}'.format(code, date))
+    if not rules:
+        return None
+    rule = rules[0]
+    if not raw:
+        raise ValueError('quarantined source day has no minute rows: {} {}'.format(code, date))
+    digest_text = '\n'.join(','.join(str(value) for value in row) for row in raw)
+    digest = hashlib.sha256(digest_text.encode('utf-8')).hexdigest()
+    observed = [str(raw[0][1]), str(max(row[2] for row in raw)),
+                str(min(row[3] for row in raw)), str(raw[-1][4])]
+    if (len(raw) != rule['minute_rows'] or digest != rule['source_sha256'] or
+            observed != [str(value) for value in rule['source_ohlc']]):
+        raise ValueError('quarantined source day changed: {} {}'.format(code, date))
+    return {'status': 'quarantined', 'reason': rule['reason'],
+            'reference_source': rule['reference_source'],
+            'reference_ohlc': rule['reference_ohlc'],
+            'source_sha256': digest}
+
+
+def repair_price_record(job, record, code, date, raw, factor, anchor_date, anchor):
+    """Replay only price fields, preserving previously accepted metadata and turnover."""
+    info = record['i']
+    post = info['post_close']
+    if len(raw) > len(record['d']):
+        extra = len(raw) - len(record['d'])
+        if (any(row[5] or row[6] for row in raw[:extra]) or
+                not (raw[extra][5] or raw[extra][6])):
+            raise ValueError('unverified missing minutes: {} {}'.format(code, date))
+        raw = raw[extra:]
+    with localcontext() as ctx:
+        ctx.prec = job.c['precision']
+        previous = post['pre_close']
+        if previous is not None:
+            previous = quantized(Decimal(previous) / info['adjustment_weight'], 2)
+            if quantized(previous * info['adjustment_weight'],
+                         decimal_places(job, 'price', 4)) != post['pre_close']:
+                raise ValueError('cannot recover verified raw previous close: {} {}'.format(code, date))
+        fresh = legacy_transform_record(job, code, date, raw, factor, anchor,
+            {'daily': {'values': {'pre_close': previous}}}, factor / anchor, Decimal(0))[code[:6]]
+    if len(record['d']) != len(fresh['d']):
+        raise ValueError('source and published minute counts differ: {} {}'.format(code, date))
+    for old, new in zip(record['d'], fresh['d']):
+        if any(old[index] != new[index] for index in (0, 5, 6)):
+            raise ValueError('source and published timestamps or turnover inputs differ: {} {}'.format(code, date))
+        new[10] = old[10]
+    for key in ('bar_open', 'bar_close', 'bar_high', 'bar_low', 'pre_close',
+                'daily_pct_chg', 'amplitude_pct', 'vwap'):
+        post[key] = fresh['i'][key]
+    # Early outputs can contain non-integral floating-point tails in the
+    # daily share total. Recompute the total from the verified minute volume.
+    expected_volume = fresh['i']['daily_volume']
+    if abs(post['daily_volume'] - expected_volume) * 100 > Decimal(
+            job.c.get('source_volume_integer_tolerance', '0')):
+        raise ValueError('material daily volume difference: {} {}'.format(code, date))
+    post['daily_volume'] = expected_volume
+    for key in ('adj_factor', 'adjustment_weight', 'adjustment_offset'):
+        info[key] = fresh['i'][key]
+    info['adjustment_anchor_date'] = anchor_date
+    info['adjustment_anchor_factor'] = fresh['i']['latest_adj_factor']
+    if code.endswith('.BJ'):
+        info['adjustment_factor_code'] = job.factor_source(code)['code']
+        info['adjustment_factor_source'] = 'tushare_canonical_bse'
+    quality = source_price_quality(job, code, date, raw)
+    if quality:
+        info['source_price_quality'] = quality
+    record['d'] = fresh['d']
+    payload = json_text({code[:6]: record})
+    verify_annual_day(job, code, date, raw, payload, factor, anchor, anchor_date)
+    return payload.encode('utf-8') + b'\n'
+
+
+def repair_pit_prices(job, year):
+    """Replay affected ZIP members and publish each verified daily file atomically."""
+    if year not in job.years():
+        raise ValueError('year outside configured scope')
+    target = job.paths['output_root'] / str(year)
+    report = job.reports / str(year)
+    manifest_path = report / 'manifest.json'
+    manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
+    if (manifest['adjustment_basis'] != POINT_IN_TIME_BASIS or
+            manifest['source_arithmetic_checked'] is not True or
+            sha(job.archive(year)) != manifest['source_sha256']):
+        raise ValueError('published annual source evidence differs')
+    outputs = manifest['outputs']
+    if set(outputs) != {p.name for p in target.iterdir()}:
+        raise ValueError('published file coverage differs')
+    rules = {(r['trade_date'], r['code']) for r in job.c.get('source_price_quarantines', [])
+             if r['year'] == year}
+    corrections = {(r['trade_time'][:10].replace('-', ''), r['code'])
+                    for r in job.c.get('source_price_corrections', []) if r['year'] == year}
+    selected_days = rules | corrections
+    codes = {code for code in manifest['factor_hashes'] if code.endswith('.BJ')}
+    if codes and 'canonical_factor_dir' not in job.paths:
+        raise ValueError('canonical BSE factor archive is required')
+    affected = codes | {code for _, code in selected_days}
+    if not affected:
+        return {'status': 'no_changes', 'year': year}
+    state_path = report / 'price-repair-checkpoint.json'
+    progress = report / 'price-repair-progress.json'
+    factor_hashes = {code: job.factor_digest(code) for code in sorted(affected)}
+    signature = hashlib.sha256(json_text(['pit_price_replay_v1', job.c, manifest['source_sha256'],
+                                         factor_hashes]).encode('utf-8')).hexdigest()
+    state = (json.loads(state_path.read_text(encoding='utf-8')) if state_path.exists()
+             else {'signature': signature, 'files': {}, 'pending': None})
+    if state['signature'] != signature:
+        raise ValueError('price repair inputs changed since checkpoint')
+    database = report / 'price-repair-source.sqlite3'
+    with contextlib.closing(sqlite3.connect(database, timeout=2)) as db:
+        db.execute('CREATE TABLE IF NOT EXISTS bars (day TEXT, code TEXT, payload BLOB, PRIMARY KEY(day,code)) WITHOUT ROWID')
+        db.execute('CREATE TABLE IF NOT EXISTS ready (signature TEXT)')
+        ready = db.execute('SELECT signature FROM ready').fetchone()
+        if ready is not None and ready[0] != signature:
+            raise ValueError('price repair source index belongs to another run')
+        series = {code: job.factor_series(code) for code in affected}
+        anchors = {code: first_factor(factors) for code, factors in series.items()}
+        if ready is None:
+            with db, zipfile.ZipFile(job.archive(year)) as archive:
+                source = dict(members(archive))
+                seen = set()
+                for index, code in enumerate(sorted(affected), 1):
+                    job.check()
+                    for date, raw in read_days(job, archive, source[code], year):
+                        if code not in codes and (date, code) not in selected_days:
+                            continue
+                        if date not in series[code] or anchors[code][0] > date:
+                            raise ValueError('missing date or invalid PIT anchor: {} {}'.format(code, date))
+                        if (date, code) in rules:
+                            source_price_quality(job, code, date, raw)
+                        if (date, code) in selected_days:
+                            seen.add((date, code))
+                        encoded = json.dumps([[str(value) for value in row] for row in raw],
+                                             separators=(',', ':')).encode('ascii')
+                        db.execute('INSERT INTO bars VALUES (?,?,?)',
+                                   (date, code, gzip.compress(encoded, compresslevel=1)))
+                    save(progress, {'phase': 'reading_zip', 'pid': os.getpid(), 'year': year,
+                                    'completed': index, 'total': len(affected)})
+                if seen != selected_days:
+                    raise ValueError('could not locate every configured source day')
+                db.execute('INSERT INTO ready VALUES (?)', (signature,))
+        dates = {day for day, in db.execute('SELECT DISTINCT day FROM bars')}
+        if dates - {name[14:22] for name in outputs}:
+            raise ValueError('affected source date missing in published output')
+        for name, entry in sorted(outputs.items()):
+            job.check()
+            date = name[14:22]
+            if date not in dates:
+                continue
+            path = target / name
+            current = sha(path)
+            pending = state['pending']
+            if pending is not None and pending['name'] == name and current == pending['new']:
+                if entry['sha256'] not in (pending['old'], current):
+                    raise ValueError('conflicting price repair manifest: ' + name)
+                entry['sha256'] = current
+                save(manifest_path, manifest)
+                state['files'][name] = pending
+                state['pending'] = None
+                save(state_path, state)
+            if current != entry['sha256']:
+                raise ValueError('daily output hash mismatch: ' + name)
+            if name in state['files']:
+                if state['files'][name]['new'] != current:
+                    raise ValueError('completed price repair output changed: ' + name)
+                continue
+            rows = dict(db.execute('SELECT code,payload FROM bars WHERE day=?', (date,)))
+            if shutil.disk_usage(target).free < job.c['execution']['min_free_bytes'] + path.stat().st_size * 2:
+                raise RuntimeError('insufficient space for daily price repair')
+            temp = report / ('.' + name + '.price.tmp')
+            by_symbol = {code[:6]: code for code in rows}
+            if len(by_symbol) != len(rows):
+                raise ValueError('ambiguous source symbols on ' + date)
+            replaced = count = 0
+            digest = hashlib.sha256()
+            with path.open('rb') as src, temp.open('wb') as dst:
+                for line in src:
+                    count += 1
+                    digest.update(line)
+                    match = by_symbol.get(line[2:8].decode('ascii'))
+                    if match is not None:
+                        wrapped = json.loads(line, parse_float=Decimal)
+                        record = wrapped[match[:6]]
+                        if record['code'] == match:
+                            raw = [[row[0], *map(Decimal, row[1:])]
+                                   for row in json.loads(gzip.decompress(rows.pop(match)))]
+                            anchor_date, anchor = anchors[match]
+                            line = repair_price_record(job, record, match, date, raw, series[match][date],
+                                                       anchor_date, anchor)
+                            replaced += 1
+                    dst.write(line)
+                dst.flush()
+                os.fsync(dst.fileno())
+            if rows or count != entry['security_days'] or digest.hexdigest() != current or sha(path) != current:
+                temp.unlink()
+                raise ValueError('price repair input coverage or hash changed: ' + name)
+            pending = {'name': name, 'old': current, 'new': sha(temp), 'replaced': replaced}
+            state['pending'] = pending
+            save(state_path, state)
+            os.replace(temp, path)
+            if sha(path) != pending['new']:
+                raise ValueError('daily price replacement hash mismatch: ' + name)
+            entry['sha256'] = pending['new']
+            save(manifest_path, manifest)
+            state['files'][name] = pending
+            state['pending'] = None
+            save(state_path, state)
+            save(progress, {'phase': 'publishing', 'pid': os.getpid(), 'year': year,
+                            'completed': len(state['files']), 'total': len(dates)})
+    for code in affected:
+        if job.factor_digest(code) != factor_hashes[code]:
+            raise ValueError('factor changed during price repair: ' + code)
+    manifest['factor_hashes'].update(factor_hashes)
+    sources = manifest.setdefault('factor_sources', {})
+    for code in sorted(affected):
+        source = job.factor_source(code)
+        mapping = source['mapping']
+        sources[code] = {'code': source['code'], 'path': str(source['path']),
+                         'sha256': sha(source['path']),
+                         'mapping': ({'path': str(mapping['path']), 'sha256': mapping['sha256']}
+                                     if mapping else None)}
+    result = {'status': 'complete', 'year': year, 'files': len(state['files']),
+              'security_days_replayed': sum(f['replaced'] for f in state['files'].values()),
+              'quarantined_security_days': [{'code': code, 'date': date} for date, code in sorted(rules)],
+              'pipeline_sha256': PIPELINE_SHA256,
+              'task_config_sha256': hashlib.sha256(json_text(job.c).encode('utf-8')).hexdigest()}
+    acceptance = validate_year(job, year, target=target, manifest=manifest,
+                               require_basic_metadata=False, allow_reference_drift=True)
+    manifest['price_repair'] = result
+    save(manifest_path, manifest)
+    acceptance['price_repair'] = result
+    save(report / 'acceptance.json', acceptance)
+    database.unlink(missing_ok=True)
+    save(progress, result)
+    return result
+
+
 def legacy_record(job, code, date, raw, factor, anchor, metadata, *, anchor_date=None):
     if anchor_date is not None and anchor_date > date:
         raise ValueError('historical factor anchor is after ' + date)
@@ -3896,8 +4248,19 @@ def legacy_record(job, code, date, raw, factor, anchor, metadata, *, anchor_date
     path = job.paths.get('latest_factor_file', job.paths['anchor_file'])
     record = legacy_transform_record(job, code, date, raw, factor, anchor, metadata,
                                      weight, Decimal(0))
+    factor_source = (job.factor_source(code) if hasattr(job, 'factor_source') else
+                     {'code': code,
+                      'path': (job.paths['factor_dir'] / (code + '.csv')
+                               if anchor_date is not None else path),
+                      'mapping': None})
+    info = record[code.split('.')[0]]['i']
+    if factor_source['code'] != code:
+        info['adjustment_factor_code'] = factor_source['code']
+        info['adjustment_factor_source'] = 'tushare_canonical_bse'
+    source_quality = source_price_quality(job, code, date, raw)
+    if source_quality is not None:
+        info['source_price_quality'] = source_quality
     if anchor_date is not None:
-        info = record[code.split('.')[0]]['i']
         info.update({'adjustment_basis': POINT_IN_TIME_BASIS,
                      'adjustment_basis_uses_future_actions': False,
                      'adjustment_anchor_date': anchor_date,
@@ -3940,14 +4303,24 @@ def legacy_record(job, code, date, raw, factor, anchor, metadata, *, anchor_date
                     info['sector_list_scope'] = evidence['scope']
             info['basic_metadata_status'] = 'point_in_time_reference_partial'
         record[code.split('.')[0]]['name'] = info['name']
-        path = job.paths['factor_dir'] / (code + '.csv')
-        return record, {'path': str(path), 'sha256': cached_sha(job, path)}
+        path = factor_source['path']
+        action_evidence = {'path': str(path), 'sha256': cached_sha(job, path)}
+        if factor_source['mapping'] is not None:
+            action_evidence['mapping'] = {
+                'path': str(factor_source['mapping']['path']),
+                'sha256': factor_source['mapping']['sha256']}
+        return record, action_evidence
     lineage = getattr(job, 'prepared_factor_manifest', {}).get('codes', {}).get(code, {})
     record[code.split('.')[0]]['i'].update({
         'adjustment_anchor_date': job.c['anchor_date'],
         'latest_adj_factor_date': lineage.get('factor_date', job.c['anchor_date']),
         'latest_adj_factor_source': lineage.get('source', 'dated_snapshot')})
-    return record, {'path': str(path), 'sha256': cached_sha(job, path)}
+    action_evidence = {'path': str(path), 'sha256': cached_sha(job, path)}
+    if factor_source['mapping'] is not None:
+        action_evidence['mapping'] = {
+            'path': str(factor_source['mapping']['path']),
+            'sha256': factor_source['mapping']['sha256']}
+    return record, action_evidence
 
 
 def legacy_transform_record(job, code, date, raw, factor, anchor, metadata, weight, offset):
@@ -4235,6 +4608,11 @@ def sample(job, year, refresh=False):
     metadata_provider.supplement_market_daily_fields(
         'daily_basic', job.c['features']['sample_daily_market_fields'], required=True)
     evidence.update(metadata_provider.dependencies)
+    for code in {code for code, _ in requested}:
+        mapping = job.factor_source(code)['mapping']
+        if mapping is not None:
+            evidence[str(mapping['path'])] = {
+                'path': str(mapping['path']), 'sha256': mapping['sha256']}
     job.annual_metadata = metadata_provider
     stage.mkdir(parents=True)
     try:
@@ -4258,6 +4636,9 @@ def sample(job, year, refresh=False):
                     record, action_evidence = legacy_record(
                         job, code, date, raw, factors[date], anchor, metadata, anchor_date=anchor_date)
                     evidence[action_evidence['path']] = {'path': action_evidence['path'], 'sha256': action_evidence['sha256']}
+                    if action_evidence.get('mapping') is not None:
+                        item = action_evidence['mapping']
+                        evidence[item['path']] = item
                     with (stage / ('hs_quant_base_' + date + '.json')).open('a', encoding='utf-8', newline='\n') as output:
                         output.write(json_text(record) + '\n')
                     found.add((code, date))
@@ -4268,7 +4649,7 @@ def sample(job, year, refresh=False):
              'year': year, 'samples': sorted(found), 'source': str(job.archive(year)),
              'source_sha256': sha(job.archive(year)),
              'anchor_sha256': None if point_in_time else sha(job.paths['anchor_file']),
-             'factor_files': [{'code': code, 'sha256': sha(job.paths['factor_dir'] / (code + '.csv'))}
+             'factor_files': [{'code': code, 'sha256': job.factor_digest(code)}
                               for code in sorted({c for c, _ in found})],
              'dependencies': list(evidence.values()),
              'outputs': {p.name: sha(p) for p in sorted(stage.glob('hs_quant_base_*.json'))},
@@ -4386,7 +4767,7 @@ def validate_sample(job, year):
             raise ValueError('feature cache changed')
     market_rows, market_failures = _sample_market_rows(manifest)
     for item in manifest['factor_files']:
-        if sha(job.paths['factor_dir'] / (item['code'] + '.csv')) != item['sha256']:
+        if job.factor_digest(item['code']) != item['sha256']:
             raise ValueError('historical factor changed')
     paths = sorted(target.glob('hs_quant_base_*.json'))
     if {p.name for p in paths} != set(manifest['outputs']):
@@ -4480,7 +4861,7 @@ def validate_sample(job, year):
             selected = {d for c, d in expected if c == code}
             if not selected:
                 continue
-            with (job.paths['factor_dir'] / (code + '.csv')).open(encoding='utf-8-sig', newline='') as factors_file:
+            with (job.factor_path(code)).open(encoding='utf-8-sig', newline='') as factors_file:
                 factor_map = {r['date']: Decimal(r['adj_factor']) for r in csv.DictReader(factors_file)}
             latest_path = job.paths.get('latest_factor_file')
             if point_in_time:
@@ -4632,7 +5013,7 @@ def validate_sample(job, year):
 
 def main(argv=None):
     p = argparse.ArgumentParser(prog='quant-etl minute-history')
-    p.add_argument('command', choices=['prepare-factors', 'prepare-year', 'validate-year', 'repair-year-metadata', 'repair-minute-turnover', 'repair-daily-indicators', 'prefetch-basic-metadata', 'inventory', 'features', 'sample', 'validate', 'budget', 'build', 'run'])
+    p.add_argument('command', choices=['prepare-factors', 'prepare-year', 'validate-year', 'repair-year-metadata', 'repair-minute-turnover', 'repair-daily-indicators', 'repair-pit-prices', 'prefetch-basic-metadata', 'inventory', 'features', 'sample', 'validate', 'budget', 'build', 'run'])
     p.add_argument('--config', type=Path, default=Path(__file__).resolve().parents[4] / 'config/quant_etl.toml')
     p.add_argument('--year', type=int)
     p.add_argument('--point-in-time', action='store_true',
@@ -4644,10 +5025,10 @@ def main(argv=None):
     args = p.parse_args(argv)
     job = Job(args.config)
     if args.point_in_time:
-        if args.command not in ('sample', 'validate', 'build', 'validate-year', 'repair-year-metadata', 'repair-minute-turnover', 'repair-daily-indicators'):
+        if args.command not in ('sample', 'validate', 'build', 'validate-year', 'repair-year-metadata', 'repair-minute-turnover', 'repair-daily-indicators', 'repair-pit-prices'):
             p.error('--point-in-time is unavailable for this command')
         job.use_point_in_time()
-    if args.command in ('repair-minute-turnover', 'repair-daily-indicators') and not args.point_in_time:
+    if args.command in ('repair-minute-turnover', 'repair-daily-indicators', 'repair-pit-prices') and not args.point_in_time:
         p.error('repair requires --point-in-time')
     if args.supervise:
         year = args.year or job.c['end_year']
@@ -4661,7 +5042,8 @@ def main(argv=None):
             command.extend(['--year', str(year)])
             execution_path = job.reports / str(year) / (
                 {'repair-minute-turnover': 'turnover-repair-execution.json',
-                 'repair-daily-indicators': 'daily-repair-execution.json'}.get(args.command, 'execution.json'))
+                 'repair-daily-indicators': 'daily-repair-execution.json',
+                 'repair-pit-prices': 'price-repair-execution.json'}.get(args.command, 'execution.json'))
         if args.refresh_sample:
             command.append('--refresh-sample')
         if args.point_in_time:
@@ -4708,6 +5090,8 @@ def main(argv=None):
         result = repair_daily_indicators(job, args.year or job.c['end_year'])
     elif args.command == 'repair-minute-turnover':
         result = repair_minute_turnover(job, args.year or job.c['end_year'])
+    elif args.command == 'repair-pit-prices':
+        result = repair_pit_prices(job, args.year or job.c['end_year'])
     elif args.command == 'repair-year-metadata':
         repair = repair_point_in_time_metadata if args.point_in_time else repair_year_local_metadata
         result = repair(job, args.year or job.c['end_year'])

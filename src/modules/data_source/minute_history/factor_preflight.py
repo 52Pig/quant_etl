@@ -93,7 +93,8 @@ def prepare_year_factors(job, year):
         entries = included_members(job, members(archive))
         total = len(entries)
         for index, (code, member) in enumerate(entries, 1):
-            factor_path = job.paths['factor_dir'] / (code + '.csv')
+            factor_path = (job.factor_path(code) if hasattr(job, 'factor_path') else
+                           job.paths['factor_dir'] / (code + '.csv'))
             if not factor_path.is_file():
                 raise ValueError('historical factor file missing: ' + code)
             factors = job.factor_series(code)

@@ -25,6 +25,7 @@ from modules.data_source.minute_history.pipeline import (
     baostock_reference_metadata,
     metadata_exception_for,
     metadata_complete_for_record,
+    source_price_quality, repair_price_record, POST_CLOSE_FIELDS,
 )
 from modules.data_source.minute_history.factor_preflight import source_dates
 from modules.data_source.minute_history.factor_preflight import prepare_year_factors
@@ -1326,6 +1327,163 @@ class MinuteHistoryTests(unittest.TestCase):
                     repair_missing_factor(job, 2024, '920002.BJ', '20240530')
             self.assertEqual(factor_path.read_text(encoding='utf-8'),original)
             self.assertFalse((job.reports/'2024/adj-factor-auto-repairs.jsonl').exists())
+
+    def test_point_in_time_bse_factor_uses_mapped_archived_tushare_series(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            job = self.job(root)
+            old_dir, canonical_dir = root/'historical', root/'tushare-factors'
+            mapping_dir = root/'cache'/'bse_mapping'
+            old_dir.mkdir()
+            canonical_dir.mkdir()
+            mapping_dir.mkdir(parents=True)
+            job.c['point_in_time'] = True
+            job.paths.update({'factor_dir': old_dir, 'canonical_factor_dir': canonical_dir,
+                              'annual_cache_dir': root/'cache'})
+            (old_dir/'838227.BJ.csv').write_text(
+                'code,date,adj_factor\n838227.BJ,20230531,1.0554\n'
+                '838227.BJ,20230601,989.996\n', encoding='utf-8')
+            (canonical_dir/'920227.BJ.csv').write_text(
+                'code,date,adj_factor\n920227.BJ,20230531,1.0554\n'
+                '920227.BJ,20230601,1.0554\n', encoding='utf-8')
+            wrapped = {'response': {'data': {'fields': ['o_code', 'n_code'],
+                'items': [['838227.BJ', '920227.BJ']]}}}
+            with gzip.open(mapping_dir/'838227.json.gz', 'wt', encoding='utf-8') as output:
+                json.dump(wrapped, output)
+
+            factors = job.factor_series('838227.BJ')
+
+            self.assertEqual(factors, {'20230531': Decimal('1.0554'),
+                                       '20230601': Decimal('1.0554')})
+            self.assertEqual(job.factor_source('838227.BJ')['code'], '920227.BJ')
+            self.assertEqual(job.factor_source('838227.BJ')['path'], canonical_dir/'920227.BJ.csv')
+            self.assertNotEqual(job.factor_digest('838227.BJ'), sha(old_dir/'838227.BJ.csv'))
+            with self.assertRaisesRegex(ValueError, 'missing BSE factor alias'):
+                job.factor_series('838228.BJ')
+            with patch('modules.data_source.minute_history.pipeline.api_request') as request:
+                with self.assertRaisesRegex(ValueError, 'canonical BSE factor archive missing exact date'):
+                    repair_missing_factor(job, 2023, '838227.BJ', '20230602')
+                request.assert_not_called()
+
+    def test_point_in_time_price_repair_replays_canonical_factor_and_keeps_turnover(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            job = self.job(root)
+            job.c['ratio_tolerance'] = '1e-28'
+            old_dir, canonical_dir = root/'historical', root/'tushare-factors'
+            mapping_dir = root/'cache'/'bse_mapping'
+            for path in (old_dir, canonical_dir, mapping_dir):
+                path.mkdir(parents=True, exist_ok=True)
+            job.c['point_in_time'] = True
+            job.paths.update({'factor_dir': old_dir, 'canonical_factor_dir': canonical_dir,
+                              'annual_cache_dir': root/'cache'})
+            (old_dir/'838227.BJ.csv').write_text(
+                'code,date,adj_factor\n838227.BJ,20230531,1\n838227.BJ,20230601,10\n',
+                encoding='utf-8')
+            (canonical_dir/'920227.BJ.csv').write_text(
+                'code,date,adj_factor\n920227.BJ,20230531,1\n920227.BJ,20230601,1\n',
+                encoding='utf-8')
+            wrapped = {'response': {'data': {'fields':['o_code','n_code'],
+                'items':[['838227.BJ','920227.BJ']]}}}
+            with gzip.open(mapping_dir/'838227.json.gz','wt',encoding='utf-8') as output:
+                json.dump(wrapped,output)
+            raw = [
+                ['09:31',Decimal('2'),Decimal('2.1'),Decimal('1.9'),Decimal('2'),
+                 Decimal('100'),Decimal('200')],
+                ['09:32',Decimal('2'),Decimal('2.2'),Decimal('2'),Decimal('2.1'),
+                 Decimal('200'),Decimal('420')],
+            ]
+            anchor_date, anchor = '20230531', Decimal('1')
+            record = legacy_transform_record(job,'838227.BJ','20230601',raw,
+                Decimal('10'),anchor,{'daily':{'values':{'pre_close':None}},
+                'tushare_status':{}},Decimal('10'),Decimal(0))['838227']
+            record['i'].update({'adjustment_basis':'daily_adj_divided_by_first_adj',
+                'adjustment_basis_uses_future_actions':False,
+                'adjustment_anchor_date':anchor_date,'adjustment_anchor_factor':anchor,
+                'front_adjusted':False,'minute_turnover_status':'no_verified_intraday_share_denominator',
+                'point_in_time_reference_withheld':['name','industry_name','sector_list'],
+                'provider_revision_history_verified':False})
+            record['i']['post_close']={key:record['i'].pop(key)
+                for key in sorted(POST_CLOSE_FIELDS) if key in record['i']}
+            record['i']['minute_turnover_reference'] = {
+                'source': 'tushare.daily_basic', 'trade_date': '20230531',
+                'ts_code': '920227.BJ', 'float_share': Decimal('10000'),
+                'precision': 4, 'cache_sha256': 'test'}
+            record['i']['minute_turnover_status'] = 'estimated_prior_session_float_share'
+            record['name']=''
+            record['d']=record['d']
+            for row in record['d']:
+                for index in (1,2,3,4,7,9):
+                    if row[index] is not None:
+                        row[index] *= Decimal('10')
+            for field in ('bar_open','bar_close','bar_high','bar_low','vwap'):
+                if record['i']['post_close'][field] is not None:
+                    record['i']['post_close'][field] *= Decimal('10')
+            record['i']['adjustment_weight']=Decimal('10')
+            record['i']['adj_factor']=Decimal('10')
+            record['i']['adjustment_anchor_factor']=Decimal('1')
+            record['code']='838227.BJ'
+            record['name']=''
+            record.setdefault('i',{})['name']=''
+            record['d'][-1][10]=Decimal('0.0002')
+            record['d'][0][10]=Decimal('0.0001')
+
+            payload=repair_price_record(job,record,'838227.BJ','20230601',raw,
+                                        Decimal('1'),anchor_date,anchor)
+            repaired=json.loads(payload,parse_float=Decimal,parse_int=Decimal)['838227']
+
+            self.assertEqual(repaired['i']['adjustment_factor_code'],'920227.BJ')
+            self.assertEqual(repaired['i']['adjustment_factor_source'],'tushare_canonical_bse')
+            self.assertEqual(repaired['d'][0][1],Decimal('2'))
+            self.assertEqual(repaired['d'][-1][2],Decimal('2.1'))
+            self.assertEqual(repaired['d'][-1][10],Decimal('0.0002'))
+
+    def test_point_in_time_bse_factor_rejects_ambiguous_cached_mapping(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            job = self.job(root)
+            job.c['point_in_time'] = True
+            job.paths.update({'factor_dir': root/'historical',
+                              'canonical_factor_dir': root/'tushare-factors',
+                              'annual_cache_dir': root/'cache'})
+            mapping_dir = root/'cache'/'bse_mapping'
+            mapping_dir.mkdir(parents=True)
+            for filename, new_code in (('one.json.gz', '920227.BJ'),
+                                       ('two.json.gz', '920228.BJ')):
+                wrapped = {'response': {'data': {'fields': ['o_code', 'n_code'],
+                    'items': [['838227.BJ', new_code]]}}}
+                with gzip.open(mapping_dir/filename, 'wt', encoding='utf-8') as output:
+                    json.dump(wrapped, output)
+            with self.assertRaisesRegex(ValueError, 'ambiguous BSE factor alias'):
+                job.factor_path('838227.BJ')
+
+    def test_known_source_price_anomaly_is_quarantined_only_on_exact_daily_fingerprint(self):
+        with tempfile.TemporaryDirectory() as directory:
+            job = self.job(Path(directory))
+            rows = [
+                ['09:31', Decimal('6.84'), Decimal('6.84'), Decimal('6.80'),
+                 Decimal('6.80'), Decimal('100'), Decimal('680')],
+                ['09:32', Decimal('6.80'), Decimal('6.90'), Decimal('6.76'),
+                 Decimal('6.86'), Decimal('200'), Decimal('1372')],
+            ]
+            fingerprint = hashlib.sha256('\n'.join(
+                ','.join(str(value) for value in row) for row in rows
+            ).encode('utf-8')).hexdigest()
+            job.c['source_price_quarantines'] = [{
+                'year': 2002, 'code': '600580.SH', 'trade_date': '20020607',
+                'minute_rows': 2, 'source_ohlc': ['6.84', '6.90', '6.76', '6.86'],
+                'source_sha256': fingerprint,
+                'reference_source': 'tushare.daily',
+                'reference_ohlc': ['17.26', '17.63', '17.07', '17.46'],
+                'reason': 'cached daily discrepancy; minute reconstruction unavailable',
+            }]
+            quality = source_price_quality(job, '600580.SH', '20020607', rows)
+            self.assertEqual(quality['status'], 'quarantined')
+            self.assertEqual(quality['reference_ohlc'], ['17.26', '17.63', '17.07', '17.46'])
+            changed = [list(row) for row in rows]
+            changed[-1][4] = Decimal('6.85')
+            with self.assertRaisesRegex(ValueError, 'source day changed'):
+                source_price_quality(job, '600580.SH', '20020607', changed)
 
     def test_daily_feature_policy_and_aggregation(self):
         with tempfile.TemporaryDirectory() as directory:

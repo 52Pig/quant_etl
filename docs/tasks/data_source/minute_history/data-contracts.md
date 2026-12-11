@@ -42,6 +42,8 @@
 | `adj_factor` | number | 当日历史复权因子，无量纲，最多16位小数。 |
 | `latest_adj_factor` | number | 非 PIT 模式使用的最新锚点因子；PIT 模式改写为 `adjustment_anchor_factor`。无量纲，最多16位小数。 |
 | `adjustment_anchor_date` | string | 锚点日期，`YYYYMMDD`。PIT 模式是本地该证券因子序列的首个日期；非 PIT 模式是配置的统一锚点日期。 |
+| `adjustment_factor_code` | string，可缺省 | 北交所 ZIP 仍使用旧证券代码、而规范因子文件使用 920 代码时，记录实际取因子的 Tushare 证券代码。原始 `code` 不变。 |
+| `adjustment_factor_source` | string，可缺省 | `tushare_canonical_bse` 表示读取 920 代码的历史归档因子。旧代码先通过本地 `bse_mapping` 映射。 |
 | `latest_adj_factor_date` | string | 非 PIT 模式最新因子的真实观测日期；因退市或数据范围可能早于配置锚点日。PIT 模式不使用该字段。 |
 | `latest_adj_factor_source` | string | 非 PIT 模式最新因子的来源标识，区分锚点快照与同代码历史末条回退。PIT 模式不使用该字段。 |
 | `metadata_source` | string | 每日指标来源：`tushare.daily_basic`或`unavailable`。 |
@@ -179,7 +181,7 @@ PIT价格(t) = 原始价格(t) × adj_factor(t) ÷ adj_factor(t₀)
 
 i.post_close 保留当日完整 OHLC、前收、涨幅、振幅、VWAP、成交量额和 Tushare 每日指标及覆盖状态。上文的日行情、估值、换手率、量比、股本、市值、`daily_basic_coverage`、`daily_basic_available`、`turnover_source`、`metadata_source`、`tushare_status`、`features` 和 `features_schema_version` 均按各自原有类型、单位和精度移入该对象。盘中特征按交易日仅关联此前已可用的 `post_close`。前一交易日股本可用时计算分钟换手，缺分母时写 null。
 
-名称要求生效日期和早于交易日的公开日期。行业和板块缺少可用时间证据时留空，`i.point_in_time_reference_withheld` 列出这些字段。`i.provider_revision_history_verified` 为 false，表示供应商未提供历史修订版本证据；PIT 复权公式不读取未来交易日因子，但当前保存的历史因子若被供应商追溯修订，仍不等同于当时版本快照。2026-12-11 全量价格跳变审计与未修复异常见[审计记录](price-jump-audit-20261211.md)。
+名称要求生效日期和早于交易日的公开日期。行业和板块缺少可用时间证据时留空，`i.point_in_time_reference_withheld` 列出这些字段。`i.provider_revision_history_verified` 为 false，表示供应商未提供历史修订版本证据；PIT 复权公式不读取未来交易日因子，但当前保存的历史因子若被供应商追溯修订，仍不等同于当时版本快照。2026-12-11 全量相邻日收盘跳变扫描见[审计记录](adjacent-day-audit-20261211.md)。
 
 | 时点模式字段 | 类型 | 说明 |
 | --- | --- | --- |
@@ -191,6 +193,7 @@ i.post_close 保留当日完整 OHLC、前收、涨幅、振幅、VWAP、成交�
 | `i.reference_only_fields`、`i.point_in_time_reference_withheld` | string[] | 前者按需出现，标出展示字段。后者记录未通过时点可用性检查的字段。 |
 | `i.minute_turnover_status` | string | `estimated_prior_session_float_share` 或 `no_verified_intraday_share_denominator` 等实际状态。 |
 | `i.minute_turnover_reference` | object，可缺省 | `source`、`trade_date`、`ts_code`、`cache_sha256` 为字符串，`float_share` 为数值（万股），`precision` 为整数，`mapping_file` 为可选字符串。 |
+| `i.source_price_quality` | object，可缺省 | 精确指纹匹配到已确认的原始分钟行情异常时出现。包含 `status=quarantined`、原因、参考来源及参考 OHLC、原始分钟 SHA-256。分钟值保留源数据，不代表该日可用于训练或回测。消费者必须排除该证券日和跨越该异常日的收益窗口。 |
 
 时点模式保留源文件中有交易日（当日成交量或成交额非零）的全部分钟行，包括当日首笔成交之前及之后的零成交分钟。若某证券全天成交量与成交额均为零，该证券日仍按既有规则跳过。
 
@@ -200,6 +203,8 @@ i.post_close 保留当日完整 OHLC、前收、涨幅、振幅、VWAP、成交�
 Fields in `i.reference_only_fields` are for display. Exclude those fields and the corresponding top-level name alias from intraday training. The source and reference date accompany each backfilled value.
 
 ### Point-in-time minute turnover
+
+回测读取接口保留原日文件和 11 列分钟契约。`intraday_feature_minutes` 生成盘中特征视图。零量额分钟的 OHLC 用此前最后有成交分钟的收盘价填充，首笔成交前为 `null`，涨跌按视图内价格重算。这个视图的价格只作特征和估值，撮合独立读取原价和原始量额。`intraday_reference_features` 仅输出盘前已可用的名称、行业或板块字段。`i.post_close` 供下一交易日使用。
 
 For point-in-time output, `d[10]` is `d[5] / i.minute_turnover_reference.float_share`, a percentage rounded half up to four decimal places with the current configuration. The denominator is the immediately preceding trading session's `daily_basic.float_share` in ten-thousand shares. A valid denominator with zero volume yields 0. Missing denominators yield null. `i.minute_turnover_reference` contains the source, trade date, size, lookup code, precision and cache hash. It includes the mapping filename if a BSE code alias was used. The status `estimated_prior_session_float_share` identifies estimates.
 

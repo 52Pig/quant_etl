@@ -85,7 +85,7 @@ PowerShell示例（每条命令都检查退出码）：
 - `validate-year`也会逐条确认这三个基础字段，确保旧年度或人工修改后的输出不能以行情校验通过代替基础资料验收。已发布年度使用`repair-year-metadata --year YEAR`原子补写JSONL并更新manifest哈希，完成后重新执行严格年度验收。
 - 基础资料修复进度在`report_dir/YEAR/metadata-repair-progress.json`，包含已完成日文件、当前日文件、已处理记录数和各字段补齐数。
 - Tushare代理返回429/5xx或连接池暂不可用时，同一接口进入配置的`provider_cooldown_seconds`冷却期，避免对耗尽的上游池重复重试。`namechange`、`stock_basic`、`index_member_all`失败会写入`historical_metadata_failures.jsonl`并标记具体状态，分钟解析继续。失败不得记为成功的空响应。年度严格验收仍要求每条记录名称、行业和分类列表完整。修复任务保留当前JSONL文件内每250条记录的临时检查点，重启时校验并续写该文件；已完整的日文件按哈希跳过。
-- 北交所旧代码到新代码的映射响应也写入缓存依赖。名称、复权因子和输出记录仍保持源文件代码标识，只有供应商基础资料查询使用映射后的`920xxx.BJ`。
+- PIT 北交所构建使用 `paths.canonical_factor_dir` 和 `paths.annual_cache_dir/bse_mapping`。按 920 代码查同一证券的首因子与精确交易日因子，输出保留 ZIP 源代码，manifest 记录因子文件及映射哈希。配置规范归档后，如缺唯一映射、因子文件或精确日期，先核查归档和缓存。解析不会自动修改规范归档。有关重刷及 600580.SH 隔离见[相邻日审计](adjacent-day-audit-20261211.md)。
 - 接口返回结构合法且业务成功的空响应会按请求哈希缓存并跨年度复用。只有代理明确返回失败或缓存不存在时才重请求，避免重复查询成功的空结果。
 - 逐日补齐的Tushare `adj_factor`响应属于单只证券的复权因子修复证据，不纳入年度全局续跑签名；检查点会逐只核验所有已提交证券的因子CSV哈希。已提交证券因子变化仍会阻止续跑，未提交证券的新因子修复不会使已提交前缀失效。
 - 暂存目录和检查点必须同时存在；若签名不匹配、文件比检查点短、代码顺序变化或任一依赖变化，程序会拒绝续跑并保留现场。不要手工删除、改名或编辑检查点/暂存文件；如确实要从头构建，先按`execution.json`确认所属进程均已退出，再由负责人明确处置该年度暂存结果。
@@ -125,6 +125,52 @@ Run `python -m modules minute-history repair-minute-turnover --year 2025 --point
 ### Daily indicator backfill
 
 Run `python -m modules minute-history repair-daily-indicators --year 2025 --point-in-time --supervise --config config/quant_etl.toml` after the minute-turnover writer completes for the same year. Yearly progress and missing-value counts are in `daily-repair-progress.json`.
+
+### 已发布 PIT 价格修复和回测读取
+
+运行 `python -m modules minute-history repair-pit-prices --year 2025 --point-in-time --supervise --config config/quant_etl.toml`。受影响年份为 2025 至 2021、2003 和 2002。同一年只运行一个写任务。任务复用 ZIP、因子及已发布日文件，逐日核验后原子替换，未受影响证券行按原字节复制。中断后使用相同命令续跑。进度和进程记录为 `price-repair-progress.json` 和 `price-repair-execution.json`，检查点为 `price-repair-checkpoint.json`。暂存索引在任务完成后删除。
+
+在同一轮回测中固定年度 manifest。用 `modules.data_source.minute_history.point_in_time.load_backtest_day(path, manifest)` 读取交易日，校验日文件哈希，排除隔离日并按 920 代码合并北交所记录，映射重复行的分钟数组不一致时拒绝使用。用同一版市场交易日历逐日推进：
+
+~~~python
+from modules.data_source.minute_history.point_in_time import (
+    adjacent_session_returns,
+    intraday_feature_minutes,
+    intraday_reference_features,
+    load_backtest_day,
+    post_close_features_for_next_session,
+    recover_raw_price,
+)
+
+previous = load_backtest_day(previous_path, previous_manifest)
+current = load_backtest_day(current_path, current_manifest)
+
+record = current["000001.SZ"]
+available_minutes = intraday_feature_minutes(record, "20250103103000")
+reference_features = intraday_reference_features(record)
+
+# 收盘后形成的特征只在下一个市场交易日开始前可用。
+features = post_close_features_for_next_session(
+    current, "20250103", "20250106", trading_dates
+)
+
+# 收益标签必须跨连续市场交易日。
+returns = adjacent_session_returns(
+    previous, current, "20250102", "20250103", trading_dates
+)
+
+# 成交模拟使用从 PIT 价格回放出的原始报价。
+raw_close = recover_raw_price(
+    current["000001.SZ"]["i"]["post_close"]["bar_close"],
+    current["000001.SZ"]["i"],
+)
+~~~
+
+盘中特征保留零量额分钟的时间、量额和换手字段。价格用此前最后一笔有成交分钟的收盘价估值，当日还没有成交时价格留空。涨跌按估值序列重算。展示用名称、行业和板块不进入特征。成交撮合单独使用有成交的原始报价参考。分钟收盘后产生的信号从下一根可成交分钟起撮合，零量额分钟和隔离日无法成交。历史涨跌停、临停、费用和可成交规则由回测引擎处理。
+
+交易日历使用本地 Tushare `trade_cal` 的 `is_open=1` 日期。跨缺日、停牌或隔离日时留空单日标签并重置短期滚动窗口。已有持仓可用最后可用价格标记为停牌估值，保留持仓直到出现可交易行情。需要含分红的持仓损益时，撮合使用原始报价，现金及股数变更使用当时生效的公司行动，避免与复权收益重复计入。
+
+价格回放中，若展示用资料快照已更新，验收报告记录发布时与当前的哈希。原 manifest 的依赖哈希保留。严格年度验收仍要求依赖一致。
 
 If PIT parsing leaves a resumable staging directory after dated industry metadata was withheld, run the versioned staging metadata repair before resuming the build. It uses the accepted `basic_metadata_prefetch/YEAR/records.jsonl`, restores dated cached SW membership where available, updates committed output offsets, and preserves each minute array byte-for-byte.
 

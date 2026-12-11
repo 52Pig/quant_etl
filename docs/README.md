@@ -25,6 +25,8 @@
 
 PIT 分钟价格跳变的全量审计范围、北交所因子映射异常及复权口径见 [2026-12-11 审计记录](tasks/data_source/minute_history/price-jump-audit-20261211.md)。 修复、重刷验收和回测用法见 [#6 执行计划](tasks/data_source/minute_history/plans/issue-6-fix-pit-bse-factor-mapping.md)。
 
+2000–2025 年相邻交易日收盘跳变的扫描总量、严格连续交易日分类、根因及当前重刷状态见[全量审计记录](tasks/data_source/minute_history/adjacent-day-audit-20261211.md)。
+
 ## 命名与新增规则
 
 ### Issue #3 当前状态
