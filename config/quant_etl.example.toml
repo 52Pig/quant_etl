@@ -1356,6 +1356,7 @@ annual_cache_dir = 'D:\tool\dataset\source_data\tushare\minute_history_dependenc
 latest_factor_file = 'D:\tool\dataset\source_data\source_data\latest_adj_factor.json'
 source_root = 'D:\BaiduNetdiskDownload'
 factor_dir = 'D:\BaiduNetdiskDownload\复权\历史全量复权因子'
+canonical_factor_dir = 'D:\BaiduNetdiskDownload\复权\Tushare历史复权因子-20261127'
 anchor_file = 'D:\BaiduNetdiskDownload\复权\复权因子\2026\2026-11\2026-11-30\2026-11-30.csv'
 output_root = 'D:\tool\dataset\source_data\quant_data'
 cache_dir = 'D:\BaiduNetdiskDownload\复权\minute_history_dependencies'
@@ -1906,6 +1907,105 @@ trade_time = "2003-04-25 11:13:00"
 values = ["6.66", "6.66", "6.66", "6.66", "0", "0"]
 replacement_ohlc = ["5.66", "5.66", "5.66", "5.66"]
 reason = "Issue #6: zero-trade spike above independent daily high; carry the last traded close at 11:12"
+
+[[tasks.minute_history.source_price_quarantines]]
+year = 2002
+code = "600580.SH"
+trade_date = "20020607"
+minute_rows = 240
+source_ohlc = ["6.84", "6.94", "6.76", "6.86"]
+source_sha256 = "894ed21b69fa51a6a7ab503c7d8c7614a4c7c9a9914f5170abc5f4f50275e356"
+reference_source = "tushare.daily"
+reference_ohlc = ["17.26", "17.63", "17.07", "17.46"]
+reason = "Source ZIP OHLC disagrees with cached Tushare daily OHLC and cannot be reconstructed at minute precision"
+
+[[tasks.minute_history.source_price_quarantines]]
+year = 2002
+code = "600580.SH"
+trade_date = "20020610"
+minute_rows = 240
+source_ohlc = ["6.85", "6.88", "6.77", "6.8"]
+source_sha256 = "c56b8d882e590dc356f339a4767c98ef0d9672f39a8971a573b46a81086679c0"
+reference_source = "tushare.daily"
+reference_ohlc = ["17.45", "17.45", "17.16", "17.17"]
+reason = "Source ZIP OHLC disagrees with cached Tushare daily OHLC and cannot be reconstructed at minute precision"
+
+[[tasks.minute_history.source_price_quarantines]]
+year = 2002
+code = "600580.SH"
+trade_date = "20020611"
+minute_rows = 240
+source_ohlc = ["6.76", "6.86", "6.71", "6.79"]
+source_sha256 = "af73b9d423368acdb59562c7f82f106cf77fbce6426a1f65cd72898d109d506e"
+reference_source = "tushare.daily"
+reference_ohlc = ["17.11", "17.4", "16.91", "17.31"]
+reason = "Source ZIP OHLC disagrees with cached Tushare daily OHLC and cannot be reconstructed at minute precision"
+
+[[tasks.minute_history.source_price_quarantines]]
+year = 2002
+code = "600580.SH"
+trade_date = "20020612"
+minute_rows = 240
+source_ohlc = ["6.78", "6.8", "6.71", "6.74"]
+source_sha256 = "b6df39b9183e0694b0d23684ee0a0f815ca286030745cd5b796d1dfd0f997162"
+reference_source = "tushare.daily"
+reference_ohlc = ["17.29", "17.3", "16.95", "17.28"]
+reason = "Source ZIP OHLC disagrees with cached Tushare daily OHLC and cannot be reconstructed at minute precision"
+
+[[tasks.minute_history.source_price_quarantines]]
+year = 2002
+code = "600580.SH"
+trade_date = "20020613"
+minute_rows = 240
+source_ohlc = ["6.75", "6.79", "6.65", "6.66"]
+source_sha256 = "a2c63c1e149f4993ab8f38eec76b9df598787043c7faa363ce307805169d6a37"
+reference_source = "tushare.daily"
+reference_ohlc = ["17.28", "17.39", "16.8", "16.89"]
+reason = "Source ZIP OHLC disagrees with cached Tushare daily OHLC and cannot be reconstructed at minute precision"
+
+[[tasks.minute_history.source_price_quarantines]]
+year = 2002
+code = "600580.SH"
+trade_date = "20020614"
+minute_rows = 240
+source_ohlc = ["6.63", "6.64", "6.58", "6.6"]
+source_sha256 = "745a562c7d865d9563a49d549cf070c03063995194d624eb136016f24214a673"
+reference_source = "tushare.daily"
+reference_ohlc = ["16.79", "16.88", "16.3", "16.33"]
+reason = "Source ZIP OHLC disagrees with cached Tushare daily OHLC and cannot be reconstructed at minute precision"
+
+[[tasks.minute_history.source_price_quarantines]]
+year = 2002
+code = "600580.SH"
+trade_date = "20020617"
+minute_rows = 240
+source_ohlc = ["6.58", "6.62", "6.56", "6.62"]
+source_sha256 = "7dd98119a15f8d47e1e841e031adc063c572a3ee35c1757e91c954c3d2bd0cad"
+reference_source = "tushare.daily"
+reference_ohlc = ["16.2", "16.27", "15.96", "16.24"]
+reason = "Source ZIP OHLC disagrees with cached Tushare daily OHLC and cannot be reconstructed at minute precision"
+
+[[tasks.minute_history.source_price_quarantines]]
+year = 2002
+code = "600580.SH"
+trade_date = "20020618"
+minute_rows = 240
+source_ohlc = ["6.62", "6.77", "6.62", "6.73"]
+source_sha256 = "d306a74da3c2c353dbb7822b3bf6fe29bf1d723f247d5b9cfb69e755dc49c7e8"
+reference_source = "tushare.daily"
+reference_ohlc = ["16.24", "16.54", "16.15", "16.40"]
+reason = "Source ZIP OHLC disagrees with cached Tushare daily OHLC and cannot be reconstructed at minute precision"
+
+[[tasks.minute_history.source_price_quarantines]]
+year = 2002
+code = "600580.SH"
+trade_date = "20020621"
+minute_rows = 240
+source_ohlc = ["6.75", "7.02", "6.75", "6.92"]
+source_sha256 = "5de59b3c4fa120edb2401795da579f30e97758324d26f5c2f60a86a9a105896b"
+reference_source = "tushare.daily"
+reference_ohlc = ["16.28", "17.09", "16.23", "17.05"]
+reason = "Source ZIP OHLC disagrees with cached Tushare daily OHLC and cannot be reconstructed at minute precision"
 
 [[tasks.minute_history.source_numeric_exceptions]]
 year = 2003

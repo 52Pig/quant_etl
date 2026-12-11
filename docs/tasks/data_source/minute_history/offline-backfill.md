@@ -8,6 +8,7 @@
 | --- | --- |
 | `source_root` | `2000.zip` 至 `2025.zip`。从 ZIP 流式读取证券分钟 CSV，对应时间、OHLC、成交股数、成交额（元）。 |
 | `factor_dir` | 每证券一份 `000001.SZ.csv` 等历史因子，列为 `code,date,adj_factor`。PIT 需要首个因子和实际有成交日的精确因子。 |
+| `canonical_factor_dir` | PIT 北交所的 920 历史因子归档。旧代码从本地 `bse_mapping` 缓存映射；缺映射或精确因子时阻止相关年份构建。 |
 | `annual_cache_dir` | 年度 Tushare 响应缓存，按接口与请求 SHA-256 存为 `.json.gz`。包括交易日历、每日行情、每日指标、证券名称、行业/板块来源和代码映射等。 |
 | `cache_dir` | 样例和通用接口响应缓存。相同接口、参数和字段才命中，2024 和 2025 的交易日不同，缓存键也不同。 |
 | `output_root` | 正式文件写入 `point-in-time/YEAR/hs_quant_base_YYYYMMDD.json`。一个交易日一个 JSONL。 |
