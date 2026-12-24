@@ -38,4 +38,4 @@
 4. 任一项目发现输入、字段、版本或时点语义不一致，停止下游流程并记录阻塞原因。
 5. 三个项目的测试使用各自的临时 fixture。测试不能依赖另一个项目的工作区私有文件或运行中的服务。
 
-详细任务设计见 [Issue #7 项目详细设计](../tasks/data_source/stock_relation/plans/issue-7-word2vec-project-implementation.md)。
+详细任务设计见 [Issue #7 项目详细设计](../tasks/recall/word2vec_dataset/plans/issue-7-word2vec-project-implementation.md)。

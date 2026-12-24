@@ -18,6 +18,10 @@ TASKS = {
         "modules.data_source.adjustment_factor.pipeline",
         "Build and validate full-history adjustment-factor CSV files.",
     ),
+    "word2vec-dataset": (
+        "modules.recall.word2vec_dataset.pipeline",
+        "Build daily SW2 stock sequences for Word2Vec training.",
+    ),
 }
 
 # Keep the previously documented commands working while tasks get a namespace.

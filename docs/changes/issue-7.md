@@ -1,88 +1,124 @@
-# Issue #7：股票关联关系与 Word2Vec 训练数据集
+# Issue #7：按申万二级行业生成 Word2Vec 股票关联训练语料
 
 ## 总览
 
-为 Atropos 二期 `R-24` 提供可审计的股票关联关系训练数据。原始数据来自：
+从 `point-in-time` 分钟行情生成股票关联关系训练语料。每个交易日、每个申万二级行业输出一行，只保留当日涨停股票，并按首次涨停时间从早到晚排列。
+
+示例：
+
+```text
+20250101_SW2_黑色家电\t000001.SZ,000002.SZ,600001.SH
+```
+
+原始数据目录：
 
 ```text
 D:/tool/dataset/source_data/quant_data/point-in-time
 ```
 
-`quant_etl` 只负责数据读取、PIT 审计、事件篮子生成、Word2Vec 训练视图生成和数据产物校验。它不负责 Word2Vec 训练、模型导出、模型推理或回测。
-
-项目职责边界如下：
-
-| 项目 | 负责内容 | 输入 | 输出 |
-| --- | --- | --- | --- |
-| `quant_etl` | 生成经过 PIT 审计的共享事件数据和训练视图 | PIT 行情、题材成员关系、交易日历 | 事件篮子、Word2Vec corpus、ItemCF 共现事实、manifest、审计报告 |
-| `Hephaestus-Forge` | 加载训练视图并训练模型，导出部署模型 | `quant_etl` 数据集及 manifest | checkpoint、ONNX、TensorRT Engine、训练报告 |
-| `Atropos` | 加载 Engine 做模型推理、候选生成和回测 | Engine、推理输入、回测行情 | 推理结果、候选结果、回测报告 |
-
-三个项目之间通过带 fingerprint 的文件契约交接，不能跨边界读取对方的源代码、训练中间状态或私有运行目录。
+`quant_etl` 只负责读取分钟数据、识别涨停、匹配申万二级行业和生成语料。它不负责 Word2Vec 训练、模型导出、模型推理或回测。
 
 ## 需求
 
-1. 读取配置指定的 PIT 行情根目录，初始范围为 `2021-01-01` 至 `2025-12-31`。
-2. 接收具有有效期、首次可见时间、稳定证券 ID、来源和版本指纹的题材成员 PIT 数据。
-3. 对题材成员、行情日期、证券状态、成员版本和数据源哈希进行审计。
-4. 按冻结的触发条件生成题材交易日事件篮子，只写入当日满足条件的股票。
-5. 从同一事件篮子生成 Word2Vec 有序上下文序列和 ItemCF 共现事实视图。
-6. 严格禁止使用当前成员名单回填历史，禁止使用未来标签选择成员、阈值或事件篮子。
-7. 生成可复现的 manifest、审计结果、拒绝记录和验收状态。
-8. 输入审计不通过时停止发布，不能用空值、当前值或默认成员绕过阻塞。
-9. 输出目录已存在时拒绝覆盖，构建过程支持有界执行、进度记录和签名校验恢复。
+1. 按配置的起止日期读取 `hs_quant_base_YYYYMMDD.json` 分钟行情文件。
+2. 从每只股票的分钟收盘价中识别当日首次涨停时间。
+3. 直接从每只证券对象的 `i.sector_list` 读取申万二级行业代码和名称，只接受明确标记为申万二级行业的成员。
+4. 按 `(trade_date, sw2_code, sw2_name)` 分组。
+5. 每组内按 `(limit_up_time, code)` 排序，涨停越早的股票越靠前。
+6. 没有涨停股票的行业不生成样本行。
+7. 涨停股票数少于 2 只的行业不生成样本行，避免产生过短的训练序列。
+8. 缺少行业映射、前收或涨停规则的股票不参与语料，并记录拒绝原因。
+9. 生成便于人工检查的 TSV 和可直接被 Word2Vec loader 读取的纯文本 corpus。
+10. 生成数据集 manifest 和运行统计，确保重复运行结果一致，禁止覆盖已有输出目录。
+
+## 输出格式
+
+### 人工检查文件
+
+```text
+stock_relation.tsv
+```
+
+格式：
+
+```text
+{trade_date}_{sw2_code}_{sw2_name}<TAB>{code1},{code2},...,{codeN}
+```
+
+### Word2Vec 语料
+
+```text
+word2vec_corpus.txt
+```
+
+每行只包含股票代码，使用空格分隔：
+
+```text
+000001.SZ 000002.SZ 600001.SH
+```
+
+日期和行业只作为样本元数据，不作为股票 token。Forge 将每行作为一个 sentence 训练 Word2Vec。
 
 ## 交付物
 
-### 代码与入口
+### 代码和入口
 
 ```text
-src/modules/data_source/stock_relation/__init__.py
-src/modules/data_source/stock_relation/pipeline.py
-src/modules/cli.py 中的 stock-relation 任务注册
+src/modules/recall/word2vec_dataset/__init__.py
+src/modules/recall/word2vec_dataset/pipeline.py
+src/modules/cli.py 中的 word2vec-dataset 任务注册
 ```
 
 命令入口：
 
 ```text
-python -m modules stock-relation audit --config config/quant_etl.toml
-python -m modules stock-relation build --config config/quant_etl.toml
-python -m modules stock-relation validate --config config/quant_etl.toml
+python -m modules word2vec-dataset audit --config config/quant_etl.toml
+python -m modules word2vec-dataset build --config config/quant_etl.toml
+python -m modules word2vec-dataset validate --config config/quant_etl.toml
 ```
 
-### 配置、契约和操作文档
+### 配置和文档
 
 ```text
 config/quant_etl.example.toml
-docs/tasks/data_source/stock_relation/data-contracts.md
-docs/tasks/data_source/stock_relation/runbook.md
-docs/tasks/data_source/stock_relation/plans/issue-7-word2vec-project-implementation.md
+docs/tasks/recall/word2vec_dataset/plans/issue-7-word2vec-project-implementation.md
 ```
 
 ### 数据产物
 
-产物写入配置指定的外部目录，不进入 Git：
+产物写入 `quant_etl/output/word2vec_dataset/`，该目录由 `.gitignore` 忽略，不提交到 Git。单日样例按日期存放，2000–2025 正式训练集使用一个聚合目录：
 
 ```text
-theme_members_audit.json
-theme_event_baskets.jsonl
-word2vec_corpus.jsonl
-itemcf_cooccurrence.jsonl
-rejections.jsonl
-progress.json
+stock_relation.tsv
+word2vec_corpus.txt
 manifest.json
-acceptance.json
+report.json
 ```
+
+正式全量目录：
+
+```text
+output/word2vec_dataset/2000_2025/
+```
+
+Forge 直接读取该目录下的 `word2vec_corpus.txt`，不遍历每个交易日目录。
 
 ### 验证交付
 
 ```text
-tests/test_stock_relation.py
+tests/test_word2vec_dataset.py
 CHANGELOG.md 中的 issue #7 记录
 ```
 
-测试使用临时合成数据，不访问 `D:/tool/dataset`、QMT、Tushare 或其他远程服务。
+测试使用临时合成分钟数据，不访问原始数据目录、QMT、Tushare 或其他远程服务。
 
 ## 完成边界
 
-本 issue 的完成条件是数据集和审计产物可以被 Forge 以 fingerprint 方式稳定消费。模型训练效果、ONNX/Engine 导出、Engine 推理和 Atropos 回测属于后续项目交付，不计入 `quant_etl` issue 的完成条件。
+本 Issue 的完成条件是：
+
+- 分钟数据能够稳定转换为按交易日和申万二级行业分组的涨停股票序列。
+- 股票序列按首次涨停时间排序。
+- TSV 和纯文本 corpus 内容一致且可复现。
+- manifest、运行统计和拒绝记录完整。
+
+Word2Vec 训练、checkpoint、ONNX、TensorRT Engine、Engine 推理和回测属于 Hephaestus-Forge 与 Atropos 的后续交付，不计入本 Issue。
