@@ -8,6 +8,7 @@
 | --- | --- |
 | [项目 README](../README.md) | 从零部署、依赖、配置和快速运行 |
 | [公共架构](architecture/overview.md) | 模块边界、数据流向、调用关系和扩展规则 |
+| [跨项目职责边界](architecture/project-boundaries.md) | quant_etl、Hephaestus-Forge 和 Atropos 的数据、训练、推理职责 |
 | [CHANGELOG](../CHANGELOG.md) | 按版本归纳的变更摘要 |
 | [开发约定](../AGENTS.md) | 代码、测试、配置、分支与文档维护要求 |
 
@@ -20,6 +21,7 @@
 | data_source / adjustment_factor | [数据契约](tasks/data_source/adjustment_factor/data-contracts.md) | [运行手册](tasks/data_source/adjustment_factor/runbook.md) | [#1 构建历史全集](tasks/data_source/adjustment_factor/plans/issue-1-build-full-history.md) | [issue #1](changes/issue-1.md) |
 | data_source / minute_history | [数据契约](tasks/data_source/minute_history/data-contracts.md) | [运行手册](tasks/data_source/minute_history/runbook.md) | [#3 分钟数据倒序构建](tasks/data_source/minute_history/plans/issue-3-build-minute-history.md) | [issue #3](changes/issue-3.md) |
 | data_source / inference_history | [schema 2 字段字典](tasks/data_source/inference_history/data-contracts.md) | [运行手册](tasks/data_source/inference_history/runbook.md) | — | [issue #3](changes/issue-3.md) |
+| data_source / stock_relation | — | — | [#7 Word2Vec 数据集详细设计](tasks/data_source/stock_relation/plans/issue-7-word2vec-project-implementation.md) | [issue #7](changes/issue-7.md) |
 
 2000–2025 年训练数据的缓存、构建、续跑和验收见 [离线 PIT 回刷](tasks/data_source/minute_history/offline-backfill.md)。
 
