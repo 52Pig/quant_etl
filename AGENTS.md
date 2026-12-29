@@ -17,6 +17,8 @@
 
 ## Data integrity and operations
 
+- Keep new generated ranking artifacts under this repository’s ignored `output/rank/`. Read other projects’ versioned inputs without modifying them. See [handoff rules](docs/architecture/project-boundaries.md).
+
 - Treat configured inputs as immutable. Preserve decimal factor text, compare
   conflicting facts precisely, and never silently choose a conflicting value.
 - Use temporary staging, complete validation and atomic publication. Do not

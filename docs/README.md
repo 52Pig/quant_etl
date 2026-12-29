@@ -1,5 +1,9 @@
 # 文档索引
 
+[跨项目输入输出与 Git 边界](architecture/project-boundaries.md) · [排序数据实施计划](tasks/rank/ranker_inputs/plans/issue-11-ranker-inputs.md) · [验证记录](changes/issue-11.md)
+
+[排序一期输入对账](tasks/rank/ranker_inputs/runbook.md)
+
 当前配置统一为 TOML；本文档集合不提供旧 JSON 配置的安装或运行入口。
 
 ## 公共文档

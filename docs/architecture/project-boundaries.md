@@ -1,12 +1,34 @@
 # 跨项目职责边界
 
-本文件是 `quant_etl` 接手开发时的边界规范。股票关联关系和 Word2Vec 项目由三个仓库协作完成，数据、训练和回测必须按下表分工。
+quant_etl 按 T 日在市 A 股逐日交付全市场特征、样本索引和监督，训练主表独立于召回。Hep 先用全市场预训练，再用 Atropos 冻结的历史召回池做专项微调对照。最终验证、测试和回测共用同日同池，最多 500 只选 20 只。排序全期数据按不可变清单发布。特征、在市名单、标签和视图分别锁定版本或指纹，换池由 Atropos 更新快照，Hep 重新验证适用范围，仅换模型复用原数据。详见[版本规则](../tasks/rank/ranker_inputs/runbook.md#数据版本规则)。
+
+本规范适用于三个项目共同开发的召回、排序和仓位任务。Word2Vec 专用规定只适用于该模型。
 
 | 项目 | 负责内容 | 输入 | 输出 |
 | --- | --- | --- | --- |
-| `quant_etl` | 读取外部原始数据，执行 PIT 审计，生成事件篮子和训练数据视图 | PIT 行情、题材成员、交易日历 | JSONL 数据集、manifest、审计报告、拒绝记录 |
+| `quant_etl` | 读取外部原始数据，执行 PIT 审计，生成训练与无标签推理视图 | PIT 行情、题材成员、交易日历、历史在市清单、监督引用 | 版本化数据集、manifest、审计报告、拒绝记录 |
 | `Hephaestus-Forge` | 读取已审计数据，训练模型并导出部署格式 | `quant_etl` 数据集和 manifest | checkpoint、ONNX、TensorRT Engine、训练报告 |
 | `Atropos` | 读取 Engine，执行模型推理、候选生成和回测 | Engine、推理输入、PIT 回测行情 | 推理结果、候选结果、回测报告 |
+
+## 排序一期交付
+
+quant_etl 负责 2000–2025 全期、未切分的特征与样本清单。`manifest.json` 是全期入口。禁止预分训练集、验证集、测试集，禁止按可用交集缩短时间范围。Hep 按交易日划分并保存自己的索引。
+
+每个生产项目只写自身根目录下的 `output/`。消费方按本机配置只读指定版本，校验验收状态、文件哈希和字段版本。生成文件不提交 Git。缺失或不匹配时停止，不扫描最新目录。既有原始行情与缓存不搬迁。
+
+| 所属项目 | 仓库相对路径 | 用途 |
+|---|---|---|
+| Atropos | `output/rank_pipeline/pools/{pool_id}/manifest.json` | Atropos 内部使用，不是 ETL 输入 |
+| Atropos | `output/evaluation_datasets/recall_rank_targets/v2/` | 五日监督与榜单，禁止推理读取 |
+| quant_etl | `output/rank/temp/audits/ranker_inputs/{YYYYMMDD}/{run_id}/audit.json` | 当前已实现的核对报告 |
+| quant_etl | `output/rank/datasets/{version}/features/` | 按日存储全市场 Parquet 特征 |
+| quant_etl | `output/rank/datasets/{version}/manifest.json` | Hep 按清单读取共享特征、全市场索引及标签 |
+| quant_etl | `output/rank/datasets/{version}/metadata/` | 行轴、日历、窗口、视图和验收证据 |
+| quant_etl | `output/rank/datasets/{version}/targets/` | 监督隔离，禁止推理读取 |
+| Hephaestus-Forge | `output/rank/{model_family}/{model_version}/runs/{run_id}/release_manifest.json` | 模型导出与发布 |
+| Atropos | `output/rank_pipeline/{model_id}/runs/{run_id}/` | rank/ 归档预测及回测，evaluations/ 归档报告。不可据此反推排序前股票池 |
+
+正式版本布局见[操作说明](../tasks/rank/ranker_inputs/runbook.md#输出目录)。审计命令不会签发数据集。共享特征每天只存一份，索引和监督独立版本化。首次克隆后由生产项目生成或恢复经校验的副本。
 
 ## quant_etl 边界
 
