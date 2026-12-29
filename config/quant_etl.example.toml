@@ -4066,6 +4066,15 @@ values = ["3.93", "3.94", "3.94", "3.94", "3000.0", "11814.0"]
 reason = "Preserve exact source OHLC envelope anomaly"
 
 
+[tasks.ranker_dataset]
+listing_days_sha256 = "23479eb5c1ca1e0ef1672fbab253c790ff54e6b3c02028f20fb52f1db422aaf9"
+listing_calendar = "D:/tool/dataset/index_data/tdx/index_daily/000001_SH.jsonl.gz"
+market_snapshot = "D:/tool/pycharm_workspace/atropos/output/recall_pipeline/pit_momentum_2021_2025"
+status_sha256 = "0ae711c9a500de1abdfce8fa8cccc1602f17f226ecdfde92c8a191f7b6afe2c0"
+dependencies = "D:/tool/dataset/source_data/tushare/minute_history_dependencies"
+targets = "D:/tool/pycharm_workspace/atropos/output/evaluation_datasets/recall_rank_targets/v2"
+output = "output/rank"
+
 [tasks.inference_history]
 target_dir = 'D:\tool\dataset\quant_data'
 pit_dir = 'D:\tool\dataset\source_data\quant_data\point-in-time'

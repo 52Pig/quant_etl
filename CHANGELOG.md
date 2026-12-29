@@ -4,6 +4,29 @@
 
 ## [Unreleased]
 
+- Refs #11 一期新增 Hep 召回池微调对照，ETL 保持全市场单份交付。
+
+- Refs #11 将排序试制和独立对账移至 `output/rank/temp/`，正式版本统一从 `datasets/{version}/manifest.json` 读取。
+
+- 排序一期新增从交易日历首日开始的分月小样、断点恢复、历史名称 ST 判定、上市日龄校验和独立历史成交核对。详见 [Issue 11](docs/changes/issue-11.md)。
+
+- Refs #11 排序历史训练 f003 启用当日 SW2 同行指标、行业残差和联合残差。实时推理对账延期。
+
+- Refs #11 增加上一交易日流通股本估值和申万二级同行合成，按交易日历判断监督成熟。
+- Refs #11 以冻结状态表修正资格，按独立交易日重建短期和长期监督。增加分钟双源对账、交易日历校验和全期标签文件审计记录。
+
+- Refs #11 增加排序一期无标签特征试制、监督对账及 CPU 分批读取验证。试制清单禁止训练和发布。
+
+- Refs #11 合并重复标签文件，约定磁盘预检和分片复用。
+
+- Refs #11 训练与无标签推理均按全市场交付，召回映射只在 Atropos 内存中完成。
+
+- Refs #11 将排序训练主表改为全市场日截面，按日发布无标签全市场索引。
+
+- Refs #11 明确排序数据快照、共享特征复用、换池对齐和模型版本交付规则。
+
+- Refs #11 新增排序分钟输入双源对账和临时回放，按运行保存本地审计报告到 output/rank/temp/audits/。
+
 ### Added
 
 - Refs #3: document the offline 2000–2025 PIT backfill and inference schema 2, including field types, units, source lineage, checkpoints and validation.

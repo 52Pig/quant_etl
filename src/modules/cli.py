@@ -6,6 +6,11 @@ from typing import List, Optional
 
 
 TASKS = {
+    "ranker-dataset": ("modules.rank.ranker_inputs.dataset", "Build and audit ranker data samples."),
+    "ranker-inputs": (
+        "modules.rank.ranker_inputs.pipeline",
+        "Audit one session of PIT and inference ranking inputs.",
+    ),
     "inference-history": (
         "modules.data_source.inference_history.pipeline",
         "Align historical daily inference files with the current minute schema.",

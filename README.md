@@ -1,5 +1,9 @@
 # quant_etl
 
+[排序一期交付约定](docs/architecture/project-boundaries.md)将本地核对结果与正式数据集分开。`output/` 不随 Git 分发。
+
+[排序输入核对](docs/tasks/rank/ranker_inputs/runbook.md)使用现有推理配置，运行 `quant-etl ranker-inputs --date YYYYMMDD`。
+
 量化数据处理项目。按“业务领域 / 任务”组织模块，每个小任务保留一个主处理脚本；统一命令入口、统一 TOML 配置，保留可追踪的数据校验与任务变更记录。
 
 当前模块：`src/modules/data_source/adjustment_factor/pipeline.py`。它把历史基准 CSV 与后续每日快照 ZIP 合并为每只证券一个历史复权因子 CSV，支持新增证券和同日冲突检查。处理过程只读本地源数据，不依赖在线行情接口。
@@ -163,3 +167,5 @@ requirements.txt
 | 冲突、CRC 或编码错误 | 按错误上下文排查源文件，不能跳过错误后声明全量完成 |
 
 项目许可证见 [LICENSE](LICENSE)。`.venv`、数据、日志、manifest 与正式凭据均不提交到远端。
+
+排序数据试制使用 `quant-etl ranker-dataset`。先配置本机 TOML 中的 `tasks.ranker_dataset` 和 `tasks.inference_history`，再按[排序输入手册](docs/tasks/rank/ranker_inputs/runbook.md)执行。试制包未签发，不能直接用于训练。

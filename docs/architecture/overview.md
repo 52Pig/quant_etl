@@ -1,5 +1,7 @@
 # 架构设计
 
+排序输入核对由 CLI 调用 rank.ranker_inputs.pipeline，读取历史 PIT 和当日推理分区。可选回放仅在临时副本调用 inference_history.convert。报告保存到 `output/rank/temp/audits/ranker_inputs/`，标准输出返回结果和路径。训练数据另按[项目交付约定](project-boundaries.md)写入 `output/rank/datasets/`。
+
 ## 1. 目标与边界
 
 ### inference_history
@@ -193,3 +195,5 @@ flowchart TD
 5. 更新 `CHANGELOG.md` 及 `docs/changes/issue-N.md`，提交引用 `Refs #N`。
 
 issue 描述问题与验收；分支承载实现；提交通过引用建立可追踪关系；PR 汇总方案和证据。只有完整解决方案使用 `Closes #N`，且合并到默认分支后才会自动关闭。数据 manifest 记录输入与产物，不代替代码变更文档。
+
+排序试制由 CLI 调用 rank.ranker_inputs.dataset。features 读取交易日历、身份映射、上市区间和 PIT 分钟数据，经 stage、bars、features 和 shards 按日写入试制目录。checks 回放固定日。audit 单独调用 index 建无标签窗口及入口，再由 labels 左连接监督，verify 核对 v2 和输入文件，capacity 对比年度清单及磁盘预算。两步均不接收召回文件。试制清单的 acceptance_status 为 unverified。
