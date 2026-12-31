@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+- Refs #13 为 Python 3.13 选择提供 Windows 预编译包的 NumPy 2.1.3，保持 3.9 的依赖范围。
+
 - 新增 `hithink-quarterly`，从 Financial-API 迁入季度三表导出与 PIT 元数据生成脚本，详见[迁移记录](docs/changes/hithink-quarterly.md)。
 
 - Refs #11 一期新增 Hep 召回池微调对照，ETL 保持全市场单份交付。
