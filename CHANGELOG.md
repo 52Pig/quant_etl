@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+- 新增 `hithink-quarterly`，从 Financial-API 迁入季度三表导出与 PIT 元数据生成脚本，详见[迁移记录](docs/changes/hithink-quarterly.md)。
+
 - Refs #11 一期新增 Hep 召回池微调对照，ETL 保持全市场单份交付。
 
 - Refs #11 将排序试制和独立对账移至 `output/rank/temp/`，正式版本统一从 `datasets/{version}/manifest.json` 读取。

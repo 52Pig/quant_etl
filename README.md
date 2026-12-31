@@ -1,5 +1,7 @@
 # quant_etl
 
+[同花顺季度财务三表](docs/tasks/data_source/hithink_quarterly/runbook.md) 使用 `quant-etl hithink-quarterly --help` 查看参数。
+
 [排序一期交付约定](docs/architecture/project-boundaries.md)将本地核对结果与正式数据集分开。`output/` 不随 Git 分发。
 
 [排序输入核对](docs/tasks/rank/ranker_inputs/runbook.md)使用现有推理配置，运行 `quant-etl ranker-inputs --date YYYYMMDD`。

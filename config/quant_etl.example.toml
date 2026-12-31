@@ -1,5 +1,11 @@
 # 唯一配置文件：本地复制为 quant_etl.toml，正式凭据不要提交。
 # Windows 路径使用单引号，反斜杠无需转义。相对路径按工作目录解析。
+hithink_finance_api_key = ''
+
+[tasks.hithink_quarterly]
+dataset = 'D:\tool\dataset'
+repo = 'D:\tool\pycharm_workspace\Financial-API'
+
 [tasks.adjustment_factors.paths]
 baseline_dir = 'D:\BaiduNetdiskDownload\复权\复权因子-8月24\复权因子'
 snapshot_root = 'D:\BaiduNetdiskDownload\复权\复权因子'
