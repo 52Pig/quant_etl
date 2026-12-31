@@ -6,6 +6,10 @@ from typing import List, Optional
 
 
 TASKS = {
+    "hithink-quarterly": (
+        "modules.data_source.hithink_quarterly.pipeline",
+        "Export Hithink quarterly financial statements and PIT metadata.",
+    ),
     "ranker-dataset": ("modules.rank.ranker_inputs.dataset", "Build and audit ranker data samples."),
     "ranker-inputs": (
         "modules.rank.ranker_inputs.pipeline",
